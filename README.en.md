@@ -1,4 +1,4 @@
-# Codex Companion · 蓝色大肥鱼 1.43.0
+# Codex Companion · 蓝色大肥鱼 1.45.0
 
 [简体中文](README.md) | **English**
 
@@ -12,7 +12,7 @@ The application supports English and Simplified Chinese. Key Chinese labels are 
 
 | Feature | Available now |
 | --- | --- |
-| Characters and animation | 9 character skins; state animations for DeepSeek and GPT; switch between classic and newer DeepSeek animations |
+| Characters and animation | All nine characters have idle, working, expression and movement animations. DeepSeek also offers classic and redrawn sets |
 | Desktop interaction | Dragging, walking, falling and landing, standing on windows, jumping, and climbing |
 | Chat and image understanding | Ollama or OpenAI-compatible APIs, model switching, streamed replies, and image drag-and-drop or paste |
 | History and memory | Local conversation history, conversation switching, shared memory across conversations, optional web search and webpage reading |
@@ -28,6 +28,9 @@ The application supports English and Simplified Chinese. Key Chinese labels are 
 **Performances:** Under Pet & Interaction → Performances & Emotions (桌宠与互动 → 表演与情绪), select “Sing Let Me Go” (唱 Let Me Go), “保持 Q 弹 · 邦友的酒,” or another expression or dance, then use the shared play and stop controls. Music & Singing (音乐与唱歌) contains only the music toggle and volume control.
 
 ## Changelog
+
+- **1.45.0 · Nine animated characters.** Seven more characters have their own work routines, movement, expressions and dialogue. Claude compares cards and Kimi turns a prism, with head movement in both loops.
+- **1.44.0 · Unfinished tasks.** When reminders are enabled, the pet can ask about unfinished work when you return to a related context. Reply “next time,” “don’t remind me again,” or “done.”
 
 - **1.43.0 · Follow up on mouse interactions.** With a model connected and LLM behavior enabled, the current chat saves what happened and what the pet said when it reacts to a click, pickup, or landing. With automatic shared memory enabled, the model can keep a favorite moment for future chats.
 - **1.42.1 · Proactive companion fixes.** Screen understanding can read windows with large numbers of controls. Leaving pet chat open in the background allows companionship to continue. If a capture fails, an eligible app-switch or break reminder can still use app activity. See **Settings → Proactive companion → Recent companion records** for skipped reactions.
@@ -69,7 +72,9 @@ The DeepSeek and GPT defaults retain their original voice identities and follow 
 
 ## Character previews
 
-These are selectable **character skins**. Their names do not mean the application includes nine corresponding large language models. Chat uses the Ollama model you configure. **DeepSeek and GPT** currently have basic state animations; standalone songs and dances are available only for DeepSeek.
+All nine skins use the Ollama or API chat model you select. Each character has its own dialogue and state animations. DeepSeek can also sing and dance. The preview shows the seven new work routines.
+
+![Seven working animations, including Claude comparing cards and Kimi turning a prism](docs/previews/ensemble-working.webp)
 
 <table>
   <tr>
@@ -188,7 +193,7 @@ The repository does not include the compiled output of these commands. WebView2,
 - **Scene animations (场景动画):** preview actions, switch between classic and newer animation sets, or import custom packs.
 - **System tray:** show, hide, or quit the pet.
 
-Click reactions do not require a model connection. DeepSeek and GPT currently have matching animations; other skins respond with bubbles. When LLM behavior mode (LLM 行为模式) is enabled and Ollama or an API is connected, click counts and the expressions already played are combined into a notification to the model. Background reactions are limited to once every 10 seconds, with user chat taking priority. Regular chat models can respond verbally; tool-capable models can also choose expressions. Replies shown in a bubble appear in the current chat. Dragging requires holding and moving the mouse; clicks do not interrupt a manually started performance or a physics-driven action.
+All nine characters can respond to clicks with their own expressions and speech bubbles while offline. When LLM behavior mode (LLM 行为模式) is enabled and Ollama or an API is connected, click counts and the expressions already played are combined into a notification to the model. Background reactions are limited to once every 10 seconds, with user chat taking priority. Regular chat models can respond verbally; tool-capable models can also choose expressions. Replies shown in a bubble appear in the current chat. Dragging requires holding and moving the mouse; clicks do not interrupt a manually started performance or a physics-driven action.
 
 Further instructions, currently in Chinese: [First use](首次使用.txt) · [Scene animations](desktop-pet/动画说明.txt) · [Live2D](desktop-pet/Live2D说明.txt)
 

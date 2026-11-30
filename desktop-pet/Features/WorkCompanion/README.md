@@ -85,8 +85,9 @@ and validates input, expiry and host context before calling `FinishCandidate`; o
 classification. A `ContextOnly` reply permits a valid silent update without a bubble or speech. Cancelled/stale candidates
 are rejected. Raw content never enters this layer's observation records.
 
-Layer two owns a small app-category store with expiry and review, separate from chat/shared memory. A future third layer
-could add broader work goals, task continuity and preference memory; those capabilities are not implemented here.
+Layer two owns a small app-category store with expiry and review, separate from chat/shared memory.
+[Task continuity](../TaskContinuity/README.md) adds opt-in reminders for unfinished tasks on return visits.
+Its storage, scene matching and feedback handling live in the third-layer module.
 Keep screenshots and window body text out of `WorkObservation`. Only the displayed remark and its brief event summary belong in chat.
 Keep shared scheduling and UI priority in the host boundary, and require explicit scope/retention controls for new sources.
 

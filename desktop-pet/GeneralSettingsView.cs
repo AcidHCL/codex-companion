@@ -88,7 +88,7 @@ internal sealed class GeneralSettingsView : UserControl, IDisposable
         var visibilityButtons = new UniformGrid { Columns = 2, Margin = new Thickness(0, 12, 0, 0) };
         _visibility = Button("", "PetVisibility", (_, _) => { if (_pet.IsVisible) _pet.Hide(); else _pet.Show(); Refresh(); });
         _visibility.Margin = new Thickness(0, 0, 4, 0); visibilityButtons.Children.Add(_visibility);
-        var reset = Button(L.T("回到屏幕角落", "Reset position"), "ResetPetPosition", (_, _) => { _pet.Show(); _pet.ResetPosition(); _pet.Say(L.T("我在这里。", "I'm here.")); });
+        var reset = Button(L.T("回到屏幕角落", "Reset position"), "ResetPetPosition", (_, _) => { _pet.Show(); _pet.ResetPosition(); _pet.Say(PetCharacterScripts.Find(_pet.CurrentSkin.Id)?.Welcome.Localized ?? L.T("我在这里。", "I'm here.")); });
         reset.Margin = new Thickness(4, 0, 0, 0); visibilityButtons.Children.Add(reset); desktop.Children.Add(visibilityButtons);
 
         var movement = Section(right, L.T("行走与行为", "Movement & behavior"), "GeneralBehaviorSection");

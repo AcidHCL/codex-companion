@@ -51,6 +51,7 @@ internal sealed class ScreenUnderstandingModule : IWorkContextExtension, IScreen
     public ScreenUnderstandingStatus Status { get; private set; } = new("");
     public event Action? Changed;
     public event Action? Invalidated;
+    public bool HasExplicitRequest => _manualPending;
     public TimeSpan ResponseTimeout => Active ? TimeSpan.FromSeconds(45) : TimeSpan.FromSeconds(25);
     private bool Active => !_disposed && _options.Enabled && _companion.Enabled && _companion.ObserveApplications &&
         !_paused && (_companion.WorkEnabled || _companion.GameEnabled || _companion.MediaEnabled || _companion.DailyEnabled);
@@ -226,6 +227,7 @@ internal sealed class ScreenUnderstandingModule : IWorkContextExtension, IScreen
                 captured.ImageBase64 != null ? L.T("使用窗口截图与可用文字。", "Using a window image and available text.") :
                 L.T("使用窗口文字；本次没有发送截图。", "Using window text; no screenshot was sent."));
             CompanionDiagnostics.Record("screen", "screen_analyze");
+            candidate = candidate with { AllowTaskHint = candidate.AllowTaskHint && text && !string.IsNullOrWhiteSpace(captured.Text) };
             var analysis = await _models.Analyze(client, model, persona, candidate, captured, cancellation.Token);
             cancellation.Token.ThrowIfCancellationRequested();
             if (!Active || analysis == null) { CompanionDiagnostics.Record("screen", "no_result"); SetStatus(L.T("本次理解没有可靠结果", "No reliable understanding this time")); return null; }
@@ -237,12 +239,15 @@ internal sealed class ScreenUnderstandingModule : IWorkContextExtension, IScreen
                 analysis.Activity != null && analysis.Confidence >= LearnedApplicationStore.MinimumConfidence &&
                 !IsMultipurpose(candidate.App) && !CompanionActivityClassifier.HasBuiltInCategory(candidate.App) &&
                 !_companion.AppActivities.ContainsKey(NormalizeApp(candidate.App));
+            var hint = candidate.AllowTaskHint && analysis.Text.Length != 0 ? analysis.TaskHint : null;
             if (_pending.Count >= 4) _pending.Clear();
             // Store only validated structured output temporarily. Pixels/text
             // are released with the local capture after this method returns.
             _pending[candidate.Id] = new Pending(candidate.App, captured.ApplicationIdentity, analysis, mayLearn);
             return new WorkReactionReply(analysis.Text, analysis.Expression)
             {
+                UnfinishedTask = hint?.Summary,
+                TaskEvidenceKey = hint?.EvidenceKey,
                 ContextOnly = analysis.Text.Length == 0,
                 EventSummary = analysis.Text.Length == 0 ? "" :
                     ScreenUnderstandingPlanner.ImageWithoutReadableText(captured.ImageBase64, captured.Text) ?

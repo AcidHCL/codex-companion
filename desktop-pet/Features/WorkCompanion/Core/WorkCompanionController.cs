@@ -81,11 +81,15 @@ internal sealed class WorkCompanionController : IWorkCompanionSettingsHost, IDis
         _contextExtension?.Configure(Options, _paused);
     }
 
-    public void ClearTransientState()
+    public void ClearTransientState() => ResetObservations(clearUserContext: true);
+    internal void HostContextChanged() => ResetObservations(clearUserContext: false);
+
+    private void ResetObservations(bool clearUserContext)
     {
         if (_disposed) return;
         Invalidate(); _policy.Reset(); _lastAttempt = null; _lastReaction = null;
-        _contextExtension?.ClearTransientState();
+        if (clearUserContext) _contextExtension?.ClearTransientState();
+        else _contextExtension?.HostContextChanged();
         ShowReadyStatus(force: true);
     }
 
@@ -119,6 +123,7 @@ internal sealed class WorkCompanionController : IWorkCompanionSettingsHost, IDis
             var host = _host.Capture();
             if (!host.CanObserve)
             {
+                _contextExtension?.ObserveScene(WorkObservation.Unavailable(_now(), "observer_unavailable"));
                 CompanionDiagnostics.Record("observer", "observer_unavailable");
                 Invalidate(); _policy.Reset();
                 SetStatus(L.T("暂时保持安静", "Staying quiet for now"), host.Reason);
@@ -213,11 +218,14 @@ internal sealed class WorkCompanionController : IWorkCompanionSettingsHost, IDis
         await _sampleGate.WaitAsync(ct);
         try
         {
+            long epoch = _epoch;
             var observation = await _observer.ReadAsync(_options.IncludeWindowTitles, _options.ExcludedApps, ct);
             var activity = CompanionActivityClassifier.Classify(observation.App, _options.AppActivities);
             if (observation.IsAvailable && !_options.AppActivities.ContainsKey(WorkCompanionOptions.NormalizeAppName(observation.App) ?? "") && _contextExtension != null)
                 activity = await _contextExtension.RecallActivityAsync(observation, ct) ?? activity;
-            return observation with { Activity = activity };
+            var classified = observation with { Activity = activity };
+            if (epoch == _epoch && ShouldObserve) _contextExtension?.ObserveScene(classified);
+            return classified;
         }
         finally { _sampleGate.Release(); }
     }

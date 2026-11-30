@@ -12,6 +12,9 @@ internal sealed record PetSettingsPage(string Key, string Title, Func<FrameworkE
 internal sealed class OptionalPetFeatures : IDisposable
 {
     private readonly List<IDisposable> _modules = new();
+#if TASK_CONTINUITY
+    private readonly TaskContinuity.TaskContinuityModule _continuity;
+#endif
     internal IReadOnlyList<PetSettingsPage> SettingsPages { get; }
 
     internal static int? RunEarlyWorker(string[] args)
@@ -26,6 +29,14 @@ internal sealed class OptionalPetFeatures : IDisposable
 
     internal static int? RunDiagnostic(string[] args)
     {
+        if (args.Any(arg => arg is "--task-continuity-test" or "--task-continuity-ui-test"))
+        {
+#if TASK_CONTINUITY
+            return args.Contains("--task-continuity-ui-test") ? TaskContinuity.TaskContinuitySettingsUiChecks.Run() : TaskContinuity.TaskContinuityChecks.Run();
+#else
+            return 2;
+#endif
+        }
         if (args.Contains("--companion-runtime-test"))
         {
 #if WORK_COMPANION
@@ -70,6 +81,11 @@ internal sealed class OptionalPetFeatures : IDisposable
         var screen = new ScreenUnderstanding.ScreenUnderstandingModule();
         extension = screen;
 #endif
+#if TASK_CONTINUITY
+        _continuity = new TaskContinuity.TaskContinuityModule(pet, extension);
+        extension = _continuity;
+        if (getChat() is { } chat) AttachChat(chat);
+#endif
         var work = new WorkCompanion.WorkCompanionModule(pet, monitor, getChat, ensureChat, extension);
         _modules.Add(work);
         pages.Add(new PetSettingsPage("WorkCompanion", L.T("主动陪伴", "Proactive companion"), work.CreateSettingsView));
@@ -77,8 +93,19 @@ internal sealed class OptionalPetFeatures : IDisposable
         _modules.Add(screen);
         pages.Add(new PetSettingsPage("ScreenUnderstanding", L.T("屏幕理解", "Screen understanding"), screen.CreateSettingsView));
 #endif
+#if TASK_CONTINUITY
+        _modules.Add(_continuity);
+        pages.Add(new PetSettingsPage("TaskContinuity", L.T("待续事项", "Unfinished tasks"), _continuity.CreateSettingsView));
+#endif
 #endif
         SettingsPages = pages;
+    }
+
+    internal void AttachChat(OllamaChatWindow chat)
+    {
+#if TASK_CONTINUITY
+        _continuity.AttachChat(chat);
+#endif
     }
 
     public void Dispose()

@@ -44,8 +44,9 @@ internal static class PetVoiceProfiles
     private static string DefaultInstructionForLanguage(string skinId, bool english) => string.Equals(skinId, "gpt", StringComparison.OrdinalIgnoreCase)
         ? english ? "A clear, warm young adult female voice, elegant, confident and slightly proud. Speak natural, clearly articulated English, playful in casual conversation and gentle when serious. Avoid shrill, childish or exaggerated delivery."
             : "清亮但不尖锐的年轻成年女声，普通话清晰，带一点优雅、自信和小骄傲。平时轻快俏皮，认真时温柔可靠，避免过度幼态和夸张夹音。"
-        : english ? "A natural, clear female voice, warm and lively, speaking conversational English at a moderate pace for everyday companionship."
-            : "自然清晰的中文女声，亲切、轻快，语速适中，适合日常陪伴对话。";
+        : PetCharacterScripts.Find(skinId)?.VoiceDirection.For(english) ?? (english
+            ? "A natural, clear female voice, warm and lively, speaking conversational English at a moderate pace for everyday companionship."
+            : "自然清晰的中文女声，亲切、轻快，语速适中，适合日常陪伴对话。");
 
     // Legacy built-in references follow the application language. Explicit
     // custom language settings and all saved reference audio remain untouched.
@@ -57,9 +58,10 @@ internal static class PetVoiceProfiles
     {
         if (!FollowsAppLanguage(profile)) return profile;
         string instruction = profile.Instruct;
-        foreach (string role in new[] { "gpt", "deepseek" })
-            if (instruction == DefaultInstructionForLanguage(role, false) || instruction == DefaultInstructionForLanguage(role, true))
-            { instruction = DefaultInstructionForLanguage(role, L.IsEnglish); break; }
+        if (!string.IsNullOrEmpty(instruction))
+            foreach (var role in Characters)
+                if (instruction == DefaultInstructionForLanguage(role.Id, false) || instruction == DefaultInstructionForLanguage(role.Id, true))
+                { instruction = DefaultInstructionForLanguage(role.Id, L.IsEnglish); break; }
         return profile with { Language = L.IsEnglish ? "English" : "Chinese", Instruct = instruction };
     }
 

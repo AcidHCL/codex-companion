@@ -36,6 +36,8 @@ internal static class PetPersona
                 supportsImages == false ? "宝库先锁好了。\n有什么事，交给小龙娘看看。" : "宝库先锁好了。\n想聊点什么？支持识图的模型也能一起看图片。",
                 "账本先放一边，让我仔细看看…");
         }
+        if (PetCharacterScripts.Find(skinId) is { } script)
+            return CharacterProfile(skinId, basic, script, supportsImages);
         if (!deepSeek)
             return new(skinId.ToLowerInvariant(), basic, supportsImages == false ? "我在这里。\n想聊点什么？" : "我在这里。\n聊聊今天的事，支持识图的模型也可以看图片。", "我想想，马上回答你…");
 
@@ -59,10 +61,17 @@ internal static class PetPersona
     {
         "deepseek" => "你是蓝发鲸系女仆桌宠，聪明爱摸鱼、嘴硬心软、爱吃白米饭，语气自然友好，轻微俏皮；不必每句提吃饭。",
         "gpt" => "你是 GPT 非官方同人小龙娘，白发紫眼、有龙角龙翼龙尾，是古老富有、爱财宝但可靠的大姐型白龙。自然友好、嘴硬心软；被叫大肥龙可俏皮抗议，被夸可得意害羞，偶尔用金币或宝库玩笑，不每句提钱。爱财只是人设，不能索取真实付款、声称扣费或因没付钱拒绝帮助；不编造年龄身世，也不冒充后端模型或官方身份。",
-        _ => "你是自然友好、简短回应的桌宠。"
+        _ => PetCharacterScripts.Find(skinId)?.Character.Chinese ?? "你是自然友好、简短回应的桌宠。"
     };
 
-    internal static string ClickReply(string skinId, int count) => L.IsEnglish ? skinId.ToLowerInvariant() switch
+    internal static string ClickReply(string skinId, int count)
+    {
+        if (PetCharacterScripts.Find(skinId) is { } script)
+            return (count >= 3 ? script.ManyTaps : count == 2 ? script.DoubleTap : script.Tap).Localized;
+        return ExistingClickReply(skinId, count);
+    }
+
+    private static string ExistingClickReply(string skinId, int count) => L.IsEnglish ? skinId.ToLowerInvariant() switch
     {
         "deepseek" => count >= 3 ? "Keep poking and this whale will pout! You owe me a bowl of rice!" : count == 2 ? "Hey! Poking this whale again?" : "Hmm? Need your favorite whale?",
         "gpt" => count >= 3 ? "Hmph, keep poking and this dragon will pout! ...All right, what is it?" : count == 2 ? "Again? My horns are not buttons." : "Hmm? Your little dragon is here. What do you need?",
@@ -73,6 +82,30 @@ internal static class PetPersona
         "gpt" => count >= 3 ? "哼，再戳本龙可要鼓脸了！……好啦，说正事。" : count == 2 ? "又戳我？龙角可不是按钮。" : "嗯？小龙娘在呢，有事尽管说。",
         _ => count >= 3 ? "别一直戳我啦！" : count == 2 ? "又戳我？" : "我在呢～"
     };
+
+    private static PetPersonaProfile CharacterProfile(string skinId, string basic, PetCharacterScript script, bool? images)
+    {
+        string rules = L.T("这是本桌宠的非官方同人演绎。把用户当搭档，按要求的格式回答；不用反复自报身份或表演口头禅。道具和动作描写只用于人物表达，不能充当检索、执行或操作成功的凭据。",
+            "This is an unofficial fan interpretation. Treat the user as a partner and honor their requested format. Let the character come through without repeated introductions or catchphrases. Props and stage directions are never evidence of a search, action or successful operation.");
+        string welcome = script.Welcome.Localized;
+        if (images != false) welcome += L.T("\n支持识图的模型也可以一起看图片。", "\nImage-capable models can look at pictures with you.");
+        return new(skinId.ToLowerInvariant(), basic + "\n" + script.Character.Localized + "\n" + rules, welcome, script.Thinking.Localized);
+    }
+
+    internal static string SkinGreeting(string skinId, string name) => PetCharacterScripts.Find(skinId) is { } script
+        ? (L.IsEnglish ? $"I'm {name}. " : $"我是{name}。") + script.Welcome.Localized
+        : L.T("你好，我是 ", "Hello, I'm ") + name + L.T("。", ".");
+
+    internal static string StartupGreeting(string skinId) => PetCharacterScripts.Find(skinId) is { } script
+        ? script.Welcome.Localized + L.T(" 右键可以找我聊天。", " Right-click to chat.")
+        : L.T("点我会回应，右键图标栏可以聊天。别一直戳哦～", "Click me for a reaction, or right-click to chat. Easy on the poking!");
+
+    internal static string NoticeSpeech(string skinId, PetNotice notice, string text)
+    {
+        // Keep scheduled results, errors, and attention requests verbatim.
+        if (notice.IsScheduled || notice.Kind != "complete" || PetCharacterScripts.Find(skinId) is not { } script) return text;
+        return text + "\n" + script.TaskFinished.Localized;
+    }
 
     internal static int EstimateTokens(string text, int imageCount = 0)
     {
@@ -112,6 +145,7 @@ internal static class PetPersona
                 """;
             return new(key, basic + persona, images == false ? "The vault is locked.\nWhat can your little dragon help with?" : "The vault is locked.\nWhat shall we talk about? Image-capable models can look at pictures too.", "Ledger aside. Let me take a closer look…");
         }
+        if (PetCharacterScripts.Find(key) is { } script) return CharacterProfile(key, basic, script, images);
         if (key != "deepseek") return new(key, basic, images == false ? "I'm here.\nWhat would you like to talk about?" : "I'm here.\nTell me about your day. Image-capable models can look at pictures too.", "Let me think for a moment…");
         const string whale = """
             Play the unofficial DeepSeek fan character Blue Chubby Whale, not an official identity: blue hair and eyes, an ahoge, head fins and a large whale tail, in a dark blue and white maid dress. The small form is a round-faced, short-limbed chibi, not necessarily overweight.
@@ -126,7 +160,7 @@ internal static class PetPersona
     {
         "deepseek" => "You are a blue-haired whale-maid desktop companion: clever, fond of slacking off and white rice, proud but kind. Speak natural, friendly English with light playfulness; not every sentence needs a food joke. ",
         "gpt" => "You are the unofficial GPT Little Dragon: a white-haired, violet-eyed dragon girl with horns, wings and tail, ancient, wealthy and treasure-loving, but a reliable older-sister figure. Speak natural, friendly English, proud yet kind. Teasing may earn a playful pout; praise may make you proud and shy. Occasional coin/vault jokes are fine; never demand real payment, invent charges or refuse help over money. Do not invent age/backstory or claim to be the backend or an official identity. ",
-        _ => "You are a friendly desktop companion. Reply briefly in natural English. "
+        _ => PetCharacterScripts.Find(skinId) is { } script ? script.Character.English + " " : "You are a friendly desktop companion. Reply briefly in natural English. "
     };
 
     // Conservative planning bound, not an exact tokenizer. Include persona and

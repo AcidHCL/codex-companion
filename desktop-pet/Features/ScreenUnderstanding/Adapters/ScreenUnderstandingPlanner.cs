@@ -20,6 +20,7 @@ internal sealed record ScreenAnalysis(WorkActivity? Activity, double Confidence,
 {
     internal string? VisualEvent { get; init; }
     internal string? EventSummary { get; init; }
+    internal ScreenTaskHint? TaskHint { get; init; }
 }
 
 internal delegate Task<string?> ScreenResidentRequest(string model, string instruction, string evidence,
@@ -66,6 +67,11 @@ internal static class ScreenUnderstandingPlanner
             instruction += english
                 ? "\nAdd event_summary for follow-up chat: one neutral English sentence, max160 characters, about what prompted the remark (e.g. an editor showed a build error). Omit quotes, names, identifiers and private details."
                 : "\n另写 event_summary 供续聊，用一句简短中文概括触发发言的事，例如“编辑器提示构建出错”。省略原文、人名、标识符和私人细节。";
+        bool mayFindTask = candidate.AllowTaskHint && ScreenTaskHint.IsPersonalList(text, candidate.Title);
+        if (mayFindTask)
+            instruction += english
+                ? "\nOnly for a clearly visible unfinished item in the user's own task list, add task_summary (a short neutral paraphrase) and task_evidence (the exact single open row, including its unfinished marker). Skip examples, articles, others' tasks, uncertain items and sensitive details. Omit both fields if unsure or silent."
+                : "\n仅在当前用户自己的任务列表有明确未完成项时，另写 task_summary（一句中性改述）和 task_evidence（包括未完成标记的一整行逐字证据）。跳过示例、文章、他人事项及敏感内容；不确定或保持安静时省略两项。";
         int budget = EvidenceByteBudget(readiness.ContextLength, instruction, image != null);
         if (budget < 256) return null;
         string Serialize(string visibleText) => JsonSerializer.Serialize(new
@@ -97,7 +103,7 @@ internal static class ScreenUnderstandingPlanner
             string? output = await request(model, instruction, evidence, image, deadline.Token).ConfigureAwait(false);
             deadline.Token.ThrowIfCancellationRequested();
             if (candidate.ExpiresAt <= DateTimeOffset.UtcNow) return null;
-            return Parse(output, english);
+            return Parse(output, english, mayFindTask ? text : null, candidate.Title, capture.Text);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (Exception ex) when (!GraphicsFailure.IsFatal(ex)) { return null; }
@@ -137,7 +143,8 @@ internal static class ScreenUnderstandingPlanner
         catch (FormatException) { return false; }
     }
 
-    internal static ScreenAnalysis? Parse(string? output, bool english)
+    internal static ScreenAnalysis? Parse(string? output, bool english, string? submittedText = null,
+        string? title = null, string? capturedText = null)
     {
         if (string.IsNullOrWhiteSpace(output) || output.Length > 8192) return null;
         try
@@ -147,7 +154,7 @@ internal static class ScreenUnderstandingPlanner
             if (root.ValueKind != JsonValueKind.Object) return null;
             var seen = new HashSet<string>(StringComparer.Ordinal);
             foreach (var property in root.EnumerateObject())
-                if ((!ResultFields.Contains(property.Name) && property.Name is not ("visual_event" or "event_summary")) ||
+                if ((!ResultFields.Contains(property.Name) && property.Name is not ("visual_event" or "event_summary" or "task_summary" or "task_evidence")) ||
                     !seen.Add(property.Name)) return null;
             if (!ResultFields.IsSubsetOf(seen) || root.GetProperty("activity").ValueKind != JsonValueKind.String ||
                 root.GetProperty("confidence").ValueKind != JsonValueKind.Number ||
@@ -170,8 +177,14 @@ internal static class ScreenUnderstandingPlanner
             if (!BoundedProse(summary, 240) || !BoundedProse(text, english ? 180 : 100) ||
                 expression is not ("none" or "happy" or "surprised") ||
                 text.Length == 0 && expression != "none") return null;
+            ScreenTaskHint? hint = null;
+            if (text.Length > 0 && submittedText != null && capturedText != null &&
+                root.TryGetProperty("task_summary", out var task) && task.ValueKind == JsonValueKind.String &&
+                root.TryGetProperty("task_evidence", out var row) && row.ValueKind == JsonValueKind.String)
+                hint = ScreenTaskHint.From(task.GetString()?.Trim(), row.GetString()?.Trim(), submittedText, title, capturedText);
             return new(activity, confidence, reusable, summary, text, expression == "none" ? null : expression)
             {
+                TaskHint = hint,
                 VisualEvent = root.TryGetProperty("visual_event", out var eventValue) && eventValue.ValueKind == JsonValueKind.String
                     ? eventValue.GetString() : null,
                 EventSummary = root.TryGetProperty("event_summary", out var historyValue) && historyValue.ValueKind == JsonValueKind.String

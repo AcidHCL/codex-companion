@@ -38,8 +38,7 @@ internal sealed partial class PetWindow
         if (_closed) return;
         if (!string.IsNullOrWhiteSpace(Settings.ScenePackId))
         {
-            var packs = SceneAnimationLibrary.Load(out var issues);
-            var pack = packs.FirstOrDefault(p => p.Id == Settings.ScenePackId && p.SkinId == CurrentSkin.Id);
+            var pack = SceneAnimationLibrary.FindSelected(CurrentSkin.Id, Settings.ScenePackId, out var issues);
             if (pack != null && !(CurrentLive2DModel != null && BundledSceneAnimations.IsBuiltIn(pack.Id)))
             {
                 if (await SelectScenePackAsync(pack)) return;

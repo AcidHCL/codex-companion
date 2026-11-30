@@ -543,15 +543,18 @@ internal sealed partial class OllamaChatWindow : Window
     internal string? CurrentConversationId => _conversation?.Id;
 
     internal bool TrySaveCompanionReaction(string? expectedConversationId, string spokenText, string eventSummary)
+        => TrySaveCompanionReaction(expectedConversationId, spokenText, eventSummary, out _);
+
+    internal bool TrySaveCompanionReaction(string? expectedConversationId, string spokenText, string eventSummary, out long sequence)
     {
         Dispatcher.VerifyAccess();
+        sequence = 0;
         if (_shutdown || _sessionSwitching || _switching || _configuring || _conversation == null ||
             _conversation.Id != expectedConversationId || _conversation.Endpoint != EndpointScope(_client.Endpoint) ||
             !string.Equals(_conversation.PersonaKey, _settings.SkinId, StringComparison.OrdinalIgnoreCase)) return false;
 
         var turn = new ChatStoredTurn(0, "", spokenText, StorageModel, Array.Empty<ChatStoredImage>(),
             Array.Empty<PetWebSource>(), null, DateTimeOffset.UtcNow) { CompanionEventSummary = eventSummary };
-        long sequence;
         try { sequence = _chatStore.AppendTurn(_conversation.Id, turn); }
         catch (Exception ex) { ReportStorageFailure(ex); return false; }
 
@@ -775,13 +778,10 @@ internal sealed partial class OllamaChatWindow : Window
             _chatStore.UpsertMemory(memory); memorySaved = true;
             string prompt = _input.Text.Trim();
             string answer = L.T("已保存到共享记忆：", "Saved to shared memory: ") + content + (_settings.SharedMemoryEnabled ? L.T("\n此服务器的其他对话也可使用；在“记忆”中可以修改或删除。", "\nOther conversations on this server can use it. Edit or delete it under Memory.") : L.T("\n当前未启用共享记忆；可在“记忆”中开启、修改或删除。", "\nShared memory is currently off. Enable, edit, or delete it under Memory."));
-            var stored = new ChatStoredTurn(0, prompt, answer, StorageModel, Array.Empty<ChatStoredImage>(), Array.Empty<PetWebSource>(), null, DateTimeOffset.UtcNow);
-            long sequence = _chatStore.AppendTurn(_conversation.Id, stored);
-            RenderStoredTurn(stored with { Sequence = sequence }, Array.Empty<OllamaChatImage>());
-            LimitVisibleHistory();
-            _restoringConversation = true;
-            try { _input.Clear(); } finally { _restoringConversation = false; }
-            UpdateConversationTitle(); _scroll.ScrollToEnd(); _storageError = null;
+            AppendLocalChatReply(prompt, answer);
+#if TASK_CONTINUITY
+            CommitContinuityTask(PrepareContinuityTask(content));
+#endif
             SetStatus(L.T("记忆已保存在本机，不需要调用模型。可从其他对话使用。", "Memory saved locally without calling a model. Other conversations can use it.")); RefreshControls();
         }
         catch (Exception ex)
@@ -789,6 +789,18 @@ internal sealed partial class OllamaChatWindow : Window
             ReportStorageFailure(ex);
             if (memorySaved) SetStatus(L.T("共享记忆已保存，但本条对话记录未能保存；输入仍保留。", "Shared memory was saved, but this conversation entry could not be saved. Your input is preserved."), true);
         }
+    }
+
+    private void AppendLocalChatReply(string prompt, string answer)
+    {
+        var stored = new ChatStoredTurn(0, prompt, answer, StorageModel, Array.Empty<ChatStoredImage>(), Array.Empty<PetWebSource>(), null, DateTimeOffset.UtcNow);
+        long sequence = _chatStore.AppendTurn(_conversation!.Id, stored);
+        if (_welcome != null) { _messages.Children.Remove(_welcome); _welcome = null; }
+        RenderStoredTurn(stored with { Sequence = sequence }, Array.Empty<OllamaChatImage>());
+        LimitVisibleHistory();
+        _restoringConversation = true;
+        try { _input.Clear(); } finally { _restoringConversation = false; }
+        UpdateConversationTitle(); _scroll.ScrollToEnd(); _storageError = null;
     }
 
     private void UpdateConversationTitle()
@@ -827,7 +839,11 @@ internal sealed partial class OllamaChatWindow : Window
         bool correctConversation = _conversation != null && _conversation.Endpoint == EndpointScope(_client.Endpoint) && _conversation.PersonaKey == _settings.SkinId.ToLowerInvariant();
         bool chatAvailable = _connected && _installedModels.Contains(_model, StringComparer.Ordinal) && _capabilities.SupportsChat != false;
         bool imagesAvailable = chatAvailable && _capabilities.SupportsImages != false;
-        _send.IsEnabled = composing && correctConversation && (chatAvailable || SharedMemoryContext.TryExtractExplicitMemory(_input.Text, out _)) && (_pendingImages.Count == 0 || imagesAvailable) && (!string.IsNullOrWhiteSpace(_input.Text) || _pendingImages.Count > 0);
+        bool canSendText = chatAvailable || SharedMemoryContext.TryExtractExplicitMemory(_input.Text, out _);
+#if TASK_CONTINUITY
+        if (!canSendText && composing && correctConversation) canSendText = IsContinuityCommand();
+#endif
+        _send.IsEnabled = composing && correctConversation && canSendText && (_pendingImages.Count == 0 || imagesAvailable) && (!string.IsNullOrWhiteSpace(_input.Text) || _pendingImages.Count > 0);
         _input.IsReadOnly = !composing;
         _attach.IsEnabled = _paste.IsEnabled = composing && imagesAvailable && _pendingImages.Count < OllamaChatImage.MaxFiles;
         _stop.IsEnabled = (_generating && !_switching) || ModelMemoryBusy;
@@ -1183,6 +1199,9 @@ internal sealed partial class OllamaChatWindow : Window
         if (_generating || _switching || _preparingImage || _shutdown || _configuring || _sessionSwitching || ModelMemoryBusy) return;
         if (_conversation == null || _conversation.Endpoint != EndpointScope(_client.Endpoint) || _conversation.PersonaKey != _settings.SkinId.ToLowerInvariant())
         { SetStatus(L.T("请先恢复当前角色与服务器的对话。", "Restore the conversation for the current character and server first."), true); return; }
+#if TASK_CONTINUITY
+        if (TryHandleContinuityCommand()) return;
+#endif
         if (SharedMemoryContext.TryExtractExplicitMemory(_input.Text, out var memoryContent))
         {
             if (_pendingImages.Count > 0) { SetStatus(L.T("保存记忆时请先移除图片；记忆库只保存你明确写下的文字。", "Remove images before saving a memory; only text you explicitly provide is saved."), true); return; }
@@ -1225,6 +1244,9 @@ internal sealed partial class OllamaChatWindow : Window
 
     private async Task RunTurnAsync(string prompt, string draft, OllamaChatImage[] images, PetPersonaProfile persona, string model, string characterName, string conversationId)
     {
+#if TASK_CONTINUITY
+        var continuityTask = PrepareContinuityTask(draft);
+#endif
         _inflightDraft = draft; _inflightImages = images;
         _generating = true; _setBusy(true);
         _generationCancellation = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
@@ -1308,6 +1330,9 @@ internal sealed partial class OllamaChatWindow : Window
             _history.Add(new ChatTurn(user, new OllamaMessage("assistant", PetWebAnswerContext.Remember(answer, sources, webWarning)), userView, assistantView, persona.Key, sequence));
             LimitVisibleHistory();
             QueueAutomaticMemory(conversationId, sequence, prompt, answer, companion: false);
+#if TASK_CONTINUITY
+            CommitContinuityTask(continuityTask);
+#endif
             var rate = completed.TokensPerSecond is > 0 ? L.T($" · {completed.TokensPerSecond:0.0} tokens/秒", $" · {completed.TokensPerSecond:0.0} tokens/s") : "";
             SetStatus(L.T("回复完成", "Reply complete") + rate + (webWarning != null ? L.T(" · 联网受限，详情见回复下方提示。", " · Web access limited; see the notice below the reply.") : sources.Count > 0 ? L.T($" · 已附 {sources.Count} 个网页来源。", $" · {sources.Count} web sources attached.") : _capabilities.SupportsImages == false ? L.T(" · 可继续文字聊天。", " · You can continue with text.") : L.T(" · 可继续聊天或发送图片。", " · Continue chatting or send an image.")), webWarning != null);
             string bubbleText = answer.Length <= 100 ? answer : answer[..100] + "…";

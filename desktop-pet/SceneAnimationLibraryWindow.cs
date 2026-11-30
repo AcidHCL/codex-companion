@@ -10,19 +10,33 @@ namespace DesktopPet;
 
 internal static class SceneAnimationLibrary
 {
-    public static IReadOnlyList<SceneAnimationPack> Load(out IReadOnlyList<string> issues)
+    internal static SceneAnimationPack? FindSelected(string skin, string id, out IReadOnlyList<string> issues)
+    {
+        // Starting or restoring one pet must not validate the media of every other skin.
+        if (!BundledSceneAnimations.IsBuiltIn(id))
+            return Load(out issues, includeBuiltIns: false).FirstOrDefault(p => p.Id == id && p.SkinId == skin);
+        issues = Array.Empty<string>();
+        try { return BundledSceneAnimations.FindForSkin(skin, id); }
+        catch (Exception ex) when (!GraphicsFailure.IsFatal(ex)) { issues = new[] { ex.Message }; return null; }
+    }
+
+    public static IReadOnlyList<SceneAnimationPack> Load(out IReadOnlyList<string> issues, bool includeBuiltIns = true)
     {
         var catalog = new SceneAnimationCatalog();
         var result = new List<SceneAnimationPack>(catalog.Load(out var importedIssues));
         var errors = new List<string>(importedIssues);
-        foreach (var (skin, id) in new[] { ("gpt", BundledSceneAnimations.GptId),
-            ("deepseek", BundledSceneAnimations.DeepSeekId), ("deepseek", BundledSceneAnimations.DeepSeekRedrawnId) })
+        if (includeBuiltIns)
         {
-            try
+            int position = 0;
+            foreach (var definition in BundledSceneAnimations.Packs)
             {
-                if (BundledSceneAnimations.FindForSkin(skin, id) is { } builtIn) result.Insert(0, builtIn);
+                try
+                {
+                    if (BundledSceneAnimations.FindForSkin(definition.Skin, definition.Id) is { } builtIn)
+                        result.Insert(position++, builtIn);
+                }
+                catch (Exception ex) when (!GraphicsFailure.IsFatal(ex)) { errors.Add(definition.Id + " · " + ex.Message); }
             }
-            catch (Exception ex) { errors.Add(L.T("内置动画（", "Built-in animation (") + id + L.T("）：", "): ") + ex.Message); }
         }
         string samples = Path.Combine(AppContext.BaseDirectory, "assets", "scene-samples");
         if (Directory.Exists(samples))
@@ -51,11 +65,14 @@ internal sealed class SceneAnimationLibraryWindow : Window
     private readonly TextBlock _status, _details;
     private readonly Button _import, _select, _preview, _stop, _clear, _redrawn, _classic;
     private readonly CheckBox _automatic;
+    private readonly WrapPanel _versions;
+    private string _listedSkin;
     private bool _working, _syncing;
 
     public SceneAnimationLibraryWindow(PetWindow pet)
     {
         _pet = pet;
+        _listedSkin = pet.CurrentSkin.Id;
         Title = AppVersion.WindowTitle(L.T("场景动画", "Scene animations"));
         Width = 720; Height = 780; MinWidth = 650; MinHeight = 730;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
@@ -67,9 +84,7 @@ internal sealed class SceneAnimationLibraryWindow : Window
         var header = new StackPanel();
         var version = Ui.VersionLabel(); version.Margin = new Thickness(0, 0, 0, 7); header.Children.Add(version);
         header.Children.Add(Ui.Text(L.T("场景动画", "Scene animations"), 26, "#203E2C", true));
-        var intro = Ui.Text(L.T("DeepSeek 可切换新旧动画；GPT 小龙娘使用经典模式的状态与表情动画。\n选择会自动保存；动作随任务、互动和移动状态播放。", "DeepSeek can switch between classic and newer animations. GPT Dragon uses classic-format state and expression animations.\nSelections are saved automatically; actions follow tasks, interactions, and movement."), 13, "#66815C");
-        intro.TextWrapping = TextWrapping.Wrap; intro.LineHeight = 22; intro.Margin = new Thickness(0, 10, 0, 16);
-        header.Children.Add(intro); root.Children.Add(header);
+        header.Margin = new Thickness(0, 0, 0, 16); root.Children.Add(header);
         _packs = new ListBox { DisplayMemberPath = "Name", BorderBrush = Ui.Brush("#D3DFCF"), BorderThickness = new Thickness(1), Padding = new Thickness(8), FontSize = 15 };
         Grid.SetRow(_packs, 1); root.Children.Add(_packs);
 
@@ -92,12 +107,12 @@ internal sealed class SceneAnimationLibraryWindow : Window
         _select = Ui.Button(L.T("使用选中动画包", "Use selected pack"), async (_, _) => await SelectAsync()); _select.Margin = new Thickness(10, 0, 0, 0);
         _clear = Ui.Button(L.T("恢复角色默认状态", "Restore character defaults"), (_, _) => { _pet.ClearScenePack(); RefreshState(); }); _clear.Margin = new Thickness(10, 0, 0, 0);
         buttons.Children.Add(_import); buttons.Children.Add(_select); buttons.Children.Add(_clear); footer.Children.Add(buttons);
-        var versions = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
+        _versions = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
         _redrawn = Ui.Button(L.T("切换 24 FPS 新版", "Use newer 24 FPS animations"), async (_, _) => await SelectBuiltInAsync(BundledSceneAnimations.DeepSeekRedrawnId));
         _classic = Ui.Button(L.T("回到旧版动画", "Use classic animations"), async (_, _) => await SelectBuiltInAsync(BundledSceneAnimations.DeepSeekId));
         _classic.Margin = new Thickness(10, 0, 0, 0);
-        versions.Children.Add(_redrawn); versions.Children.Add(_classic); footer.Children.Add(versions);
-        var help = Ui.Text(L.T("这里预览动作画面；实际跳跃、攀爬请用移动控制或向模型发出请求。情绪播放一次后恢复状态。可用表演取决于角色已安装的动作，GPT 暂无唱歌等独立表演。支持 PNG 序列、APNG、精灵图和视频；导入请选择 .petanim.json 清单。", "Preview character poses here. For actual jumps and climbing, use movement controls or ask the model. Expressions play once before returning to the normal state. Performances depend on the character's installed actions; GPT has no separate singing performances yet. PNG sequences, APNG, sprite sheets, and video are supported. Import a .petanim.json manifest."), 11, "#7B8D78");
+        _versions.Children.Add(_redrawn); _versions.Children.Add(_classic); footer.Children.Add(_versions);
+        var help = Ui.Text(L.T("要让角色实际跳跃或攀爬，请使用移动控制或在聊天中提出请求。", "For actual jumps or climbing, use the movement controls or ask in chat."), 11, "#7B8D78");
         help.TextWrapping = TextWrapping.Wrap; help.LineHeight = 18; help.Margin = new Thickness(0, 12, 0, 0); footer.Children.Add(help);
         Grid.SetRow(footer, 2); root.Children.Add(footer); Content = root;
         _packs.SelectionChanged += (_, _) => RefreshSelection();
@@ -154,6 +169,7 @@ internal sealed class SceneAnimationLibraryWindow : Window
         bool builtIn = BundledSceneAnimations.IsBuiltIn(_pet.CurrentScenePack?.Id);
         _clear.IsEnabled = ready && _pet.CurrentScenePack != null && !builtIn;
         _automatic.IsEnabled = ready && !builtIn;
+        _versions.Visibility = _pet.CurrentSkin.Id == "deepseek" ? Visibility.Visible : Visibility.Collapsed;
         _redrawn.IsEnabled = ready && _pet.CurrentSkin.Id == "deepseek" && _pet.CurrentScenePack?.Id != BundledSceneAnimations.DeepSeekRedrawnId;
         _classic.IsEnabled = ready && _pet.CurrentSkin.Id == "deepseek" && _pet.CurrentScenePack?.Id != BundledSceneAnimations.DeepSeekId;
     }
@@ -167,7 +183,14 @@ internal sealed class SceneAnimationLibraryWindow : Window
 
     private void OnPetChanged()
     {
-        // Skin changes may invalidate the selected package; re-evaluate compatibility immediately.
+        if (_listedSkin != _pet.CurrentSkin.Id)
+        {
+            _listedSkin = _pet.CurrentSkin.Id;
+            var choices = _packs.Items.Cast<SceneAnimationPack>();
+            string? preferred = _listedSkin == "deepseek" ? _pet.Settings.DeepSeekAnimationPackId : null;
+            _packs.SelectedItem = choices.FirstOrDefault(p => MatchesSkin(p) && p.Id == preferred) ??
+                choices.FirstOrDefault(MatchesSkin);
+        }
         RefreshSelection();
     }
 

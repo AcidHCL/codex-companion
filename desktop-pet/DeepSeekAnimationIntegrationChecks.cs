@@ -136,8 +136,8 @@ internal static class DeepSeekAnimationIntegrationChecks
             pet.SetMotion(false);
             pet.SetCodexStatus(idle);
             pet.SelectSkin("gemini");
-            await Wait(() => !pet.IsSceneLoading && pet.CurrentScenePack == null && pet.SceneRenderer == null, "Gemini default remained attached to an animation");
-            Require(pet.CurrentSkin.Id == "gemini" && !pet.IsScenePlaying, "other skins retain their existing static default");
+            await WaitState("idle");
+            Require(pet.CurrentScenePack?.SkinId == "gemini", "Gemini opens its own animated default");
             pet.SetSceneAuto(false);
             pet.SelectSkin("deepseek");
             var firstIdle = await WaitState("idle");
@@ -208,8 +208,8 @@ internal static class DeepSeekAnimationIntegrationChecks
             pet.SelectSkin("gemini");
             pet.SelectSkin("deepseek");
             pet.SelectSkin("gemini");
-            await Task.Delay(400);
-            Require(pet.CurrentSkin.Id == "gemini" && pet.CurrentScenePack == null && pet.SceneRenderer == null && !pet.IsSceneLoading,
+            await WaitState("working");
+            Require(pet.CurrentSkin.Id == "gemini" && pet.CurrentScenePack?.SkinId == "gemini",
                 "a superseded DeepSeek load cannot attach itself to Gemini");
             pet.SelectSkin("deepseek");
             pet.SelectSkin("gemini");

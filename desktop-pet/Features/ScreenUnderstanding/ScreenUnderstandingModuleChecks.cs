@@ -19,6 +19,17 @@ internal static class ScreenUnderstandingModuleChecks
         void Check(bool ok, string name)
         { if (!ok) throw new InvalidOperationException("Screen module: " + name); checks.Add(name); }
 
+        foreach (string mode in new[] { "accepted", "not-authorized", "image-only", "silent", "filtered" })
+        {
+            using var fixture = new Fixture(new ScreenUnderstandingOptions { Enabled = true, ReadWindowText = mode != "image-only" });
+            var hint = new ScreenTaskHint("Review both harvests", new string('A', 64));
+            fixture.Analysis = fixture.Analysis with { TaskHint = hint,
+                Text = mode == "silent" ? "" : mode == "filtered" ? fixture.Capture.Text : "One step at a time." };
+            var reply = await fixture.Generate(fixture.Candidate() with { AllowTaskHint = mode != "not-authorized" });
+            Check(reply != null && (mode == "accepted" ? reply.UnfinishedTask == hint.Summary && reply.TaskEvidenceKey == hint.EvidenceKey :
+                reply.UnfinishedTask == null && reply.TaskEvidenceKey == null), "screen_task_hint_obeys_delivery_and_source_permissions_" + mode);
+        }
+
         using (var fixture = new Fixture(new ScreenUnderstandingOptions()))
         {
             var reply = await fixture.Generate(fixture.Candidate() with { Kind = "app_changed" });

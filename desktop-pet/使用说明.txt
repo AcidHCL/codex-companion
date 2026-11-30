@@ -1,3 +1,11 @@
+1.45.0 九个角色的动作与台词
+在换装页选择不同角色，普通点击、聊天欢迎语、思考提示和普通任务完成气泡将使用该角色的口吻。中文和英文随软件语言切换。“表演与情绪”可以试播四种基础表情，移动动作由走路、跳跃、攀爬及鼠标互动触发。
+Choose a character in Wardrobe to use its actions, chat personality and offline lines. The lines follow the app language. Try the four expressions in Performances & emotions. Walking, jumping, climbing and mouse interactions trigger the corresponding movement.
+
+1.44.0 待续事项
+在「设置 → 主动陪伴」开启前台应用观察，再到「待续事项」开启提醒。使用编辑器或浏览器时，请同时开启主动陪伴的窗口标题。回到相关场景后，桌宠可以问你要不要继续。直接回复「下次再提」「别再提醒」或「做完了」即可管理这一项。也可以从设置单独允许屏幕理解识别明确的未完成事项。
+Enable foreground app observation under Proactive companion, then enable Unfinished tasks. For editors and browsers, allow window titles too. When you return, the pet can ask if you want to continue. Reply “next time”, “don’t remind me again” or “done” to manage that reminder. Learning explicit unfinished tasks from screen understanding has its own switch.
+
 1.43.0 桌宠互动也能接着聊
 模型已连接且开启「LLM 行为模式」时，点击、拎起、松手、下落和落地引发的气泡会保存到当前对话。每条包含一句经过和桌宠的原话，语音关闭时也能保存。开启共享记忆和自动记忆后，模型还会挑选值得以后提起的互动。
 With a connected model and LLM behavior enabled, a displayed reaction to a click, pickup, release, fall or landing is saved in the current chat. Each entry includes a short event note and the pet’s words, even with speech off. With shared memory and automatic saving enabled, the model can keep memorable interactions for future chats.
@@ -40,7 +48,7 @@ English: Settings → Screen understanding adds opt-in current-window text and o
 
 1.36.0 主动陪伴 · 工作、游戏与日常
 原“工作陪伴”扩展为“设置 → 主动陪伴”，支持工作与学习、游戏、影音娱乐、日常浏览与交流，四类分别开关。沿用原总开关、隐私选项和语音偏好；新安装默认关闭。
-应用切换后的简短回应会参考当前与之前的场景，并保留 DeepSeek／GPT 的人设。按前台进程名称粗略分类，浏览器、聊天软件、启动器和未知应用默认归日常；可在“应用分类”输入进程名，选择场景并保存，也能选中修改或移除。
+应用切换后的简短回应会参考当前与之前的场景，语气随当前桌宠角色变化。按前台进程名称粗略分类，浏览器、聊天软件、启动器和未知应用默认归日常；可在“应用分类”输入进程名，选择场景并保存，也能选中修改或移除。
 工作与日常默认约 45 分钟活跃使用后考虑提醒，游戏和影音默认约 60 分钟，分别可选 30／45／60／90 分钟。跨场景重新累计，同类应用切换保留累计；五分钟无输入会重置，所以这些是估计活跃使用时间，不是实际对局或媒体播放时长。
 “全屏时保持安静”默认开启：全屏期间仅保留应用分类和活跃时长，不读取标题或发起主动回应；切回其他应用并停下输入后再考虑回应。关闭该选项后仍需停下输入至少 5 秒，且遵守全局间隔、语音和聊天优先级。Codex 原通知仍由看板设置控制。
 1.36 的第一层自身只基于应用和可选标题，不能知道游戏输赢、对局进展、歌曲名、视频情节或聊天正文；1.37 可另行开启上面的屏幕理解第二层。仅使用已加载模型，观察和主动回应不写入聊天历史或共享记忆。功能继续集中在独立模块中。

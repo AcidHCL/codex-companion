@@ -37,10 +37,9 @@ internal sealed partial class PetWindow
             visible.Union(FootGeometry.GetPngVisibleBounds(path));
             footY = Math.Max(footY, FootGeometry.GetPngFoot(path).Y);
         }
-        // If GPT's optional scripted-motion metadata is damaged, keep its
-        // ordinary standing line from idle artwork. A dangling drag/fall pose
-        // must not make its otherwise working idle character hover above ground.
-        if (pack.Id == BundledSceneAnimations.GptId && _builtInMotionProfile.StandingFoot == null &&
+        // If an authored profile is damaged, preserve the ordinary standing
+        // line using idle artwork. Drag/fall poses can extend below that line.
+        if (!BundledSceneAnimations.IsDeepSeekBuiltIn(pack.Id) && _builtInMotionProfile.StandingFoot == null &&
             pack.Actions.TryGetValue("idle", out var idle))
             footY = idle.Loop.Frames.Select(relative => FootGeometry.GetPngFoot(Path.Combine(pack.RootDirectory, relative)).Y)
                 .DefaultIfEmpty(footY).Max();

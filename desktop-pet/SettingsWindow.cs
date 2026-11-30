@@ -96,7 +96,7 @@ internal sealed class SettingsWindow : Window
             labelRow.Children.Add(dot); contents.Children.Add(labelRow);
             card.Content = contents;
             card.ToolTip = L.T("切换为 ", "Switch to ") + skin.Name;
-            card.Click += (_, _) => { _pet.SelectSkin(skin.Id); _pet.Show(); _pet.Say(L.T("你好，我是 ", "Hello, I'm ") + skin.Name + L.T("。", ".")); };
+            card.Click += (_, _) => { _pet.SelectSkin(skin.Id); _pet.Show(); _pet.Say(PetPersona.SkinGreeting(skin.Id, skin.Name)); };
             _cards[skin.Id] = card; _labels[skin.Id] = label;
             gallery.Children.Add(card);
         }

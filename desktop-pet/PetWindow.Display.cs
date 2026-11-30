@@ -85,7 +85,7 @@ internal sealed partial class PetWindow
             if (!string.IsNullOrWhiteSpace(packId))
             {
                 var pack = _displayResumePack?.Id == packId && _displayResumePack.SkinId == CurrentSkin.Id ? _displayResumePack :
-                    SceneAnimationLibrary.Load(out _).FirstOrDefault(item => item.Id == packId && item.SkinId == CurrentSkin.Id);
+                    SceneAnimationLibrary.FindSelected(CurrentSkin.Id, packId, out _);
                 if (pack == null) { SceneStatus = L.T("原动作包暂不可用，已保留选择", "The original animation pack is unavailable; selection preserved"); return false; }
                 if (!(CurrentLive2DModel != null && BundledSceneAnimations.IsBuiltIn(pack.Id)) && !await SelectScenePackAsync(pack)) return false;
             }

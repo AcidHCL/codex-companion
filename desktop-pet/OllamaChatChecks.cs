@@ -248,7 +248,9 @@ internal static class OllamaChatChecks
                     fake.Enqueue(FixturePlan.Complete("这是另一位桌宠的对话。"));
                     await SendComplete("新角色的第一句话。", "other_skin");
                     var otherSkin = LastChat(fake).Payload.GetProperty("messages");
-                    Require(otherSkin.GetArrayLength() == 2 && !otherSkin[0].GetProperty("content").GetString()!.Contains(L.T("蓝色大肥鱼", "Blue Chubby Whale"), StringComparison.Ordinal), "other_skin_has_no_deepseek_persona_or_prior_character_history");
+                    string geminiPrompt = otherSkin[0].GetProperty("content").GetString()!;
+                    Require(otherSkin.GetArrayLength() == 2 && geminiPrompt.Contains(L.T("星辉猫娘", "starry cat girl"), StringComparison.Ordinal) &&
+                        !geminiPrompt.Contains(L.T("蓝色大肥鱼", "Blue Chubby Whale"), StringComparison.Ordinal), "gemini_skin_uses_cat_persona_without_prior_character_history");
                     settings.SkinId = "gpt"; window.RefreshCharacter();
                     fake.Enqueue(FixturePlan.Complete("宝库先锁好了，把问题给我看看。"));
                     await SendComplete("白龙娘，今天一起工作吧。", "gpt_skin");

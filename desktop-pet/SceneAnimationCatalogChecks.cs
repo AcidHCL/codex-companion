@@ -128,7 +128,7 @@ internal static class SceneAnimationCatalogChecks
                 !File.Exists(Path.Combine(importedSinging.RootDirectory, "sound.wav")) && !File.Exists(Path.Combine(importedSinging.RootDirectory, "sound.ogg")), "Audio import copies only the referenced bytes and does not include unrelated sounds.");
             var builtIn = BundledSceneAnimations.FindForSkin("deepseek") ?? throw new InvalidOperationException("Scene import check: packaged DeepSeek animation is missing.");
             Check(BundledSceneAnimations.IsBuiltIn(builtIn.Id) && !BundledSceneAnimations.IsBuiltIn("builtin-deepseek-small-other") && !BundledSceneAnimations.IsBuiltIn(first.Id), "Only the exact reserved DeepSeek package ID is built-in.");
-            Check(BundledSceneAnimations.FindForSkin("claude") == null && BundledSceneAnimations.FindForSkin("deepseek/../claude") == null &&
+            Check(BundledSceneAnimations.FindForSkin("fixture-unregistered") == null && BundledSceneAnimations.FindForSkin("deepseek/../claude") == null &&
                 BundledSceneAnimations.FindForSkin("gpt", BundledSceneAnimations.DeepSeekId) == null &&
                 BundledSceneAnimations.FindForSkin("deepseek", BundledSceneAnimations.GptId) == null,
                 "Bundled defaults are explicitly mapped to their character and cannot attach another character's reserved pack.");
@@ -164,6 +164,21 @@ internal static class SceneAnimationCatalogChecks
             gptSelection.Normalize();
             Check(gptSelection.ScenePackId == gpt.Id && gptSelection.DeepSeekAnimationPackId == BundledSceneAnimations.DeepSeekRedrawnId,
                 "Normalizing GPT selection retains the separate DeepSeek animation-version preference.");
+            foreach (var skin in SkinCatalog.Load(AppContext.BaseDirectory).Where(s => s.Id is not ("gpt" or "deepseek")))
+            {
+                var pack = BundledSceneAnimations.FindForSkin(skin.Id) ?? throw new InvalidDataException("Missing skin animations: " + skin.Id);
+                Check(pack.SkinId == skin.Id && pack.Id == "builtin-" + skin.Id + "-small" &&
+                    BundledSceneAnimations.FindForSkin("gpt", pack.Id) == null &&
+                    pack.Actions.Keys.Order().SequenceEqual(gpt.Actions.Keys.Order()), skin.Name + " has its own full, 17-action package.");
+                Check(PetPerformanceCatalog.Installed(pack).Order().SequenceEqual(PetPerformanceCatalog.Installed(gpt).Order()) &&
+                    pack.Actions.All(pair => pair.Value.Repeat == gpt.Actions[pair.Key].Repeat &&
+                        (pair.Value.Start != null) == (gpt.Actions[pair.Key].Start != null) && pair.Value.Audio == null),
+                    skin.Name + " exposes only its four expressions, matching the physical loops and lift intro.");
+                var profile = DeepSeekMotionTimeline.ForPack(pack);
+                Check(!profile.IsLegacy && profile.StandingFoot.HasValue && profile.Clips.Count == 6 &&
+                    profile.Clips.All(pair => pair.Value.DurationsMs.SequenceEqual(pack.Actions[pair.Key].Loop.DurationsMs!)),
+                    skin.Name + " uses the motion contacts and timing of its own artwork.");
+            }
             string[] newActions = { "happy", "angry", "startled", "bashful", "jump-left", "jump-right", "climb-left", "climb-right", "climb-top-left", "climb-top-right" };
             string[] gifActions = { "token-come", "bowl-tap", "bowl-tap-eager", "dance", "dance-2", "dance-3", "fireworks" };
             Check(builtIn.Files.Count == 337 && builtIn.Actions.Count == 26 && builtIn.Actions.Where(entry => entry.Key != "bangyou-dance").All(entry => entry.Value.Loop.Type == "frames" && entry.Value.Loop.Frames.Length == (gifActions.Contains(entry.Key) ? 12 : newActions.Contains(entry.Key) ? 6 : 8)), "Published DeepSeek preserves all existing artwork and adds 122 Bangyou frames and its separate audio resource.");

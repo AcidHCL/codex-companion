@@ -120,7 +120,7 @@ internal sealed partial class ModelSettingsView
                 Name = saved?.Name ?? PetVoiceProfiles.CharacterName(skinId) + L.T(" · 新音色", " · New voice"),
                 Instruction = saved?.Instruction ?? (profile.ModelId == "voice-design" ? profile.Instruct : PetVoiceProfiles.DefaultInstruction(skinId)),
                 Language = saved?.Language ?? PetVoiceProfiles.ResolveForPlayback(profile).Language,
-                Text = saved?.Text ?? L.T("你好，我已经准备好了。今天有什么想聊的，就慢慢告诉我吧。我们一起把事情做好，也别忘了休息。", "Hello, I'm here for you. Let's take things one at a time, and remember to rest.")
+                Text = saved?.Text ?? PetCharacterScripts.Find(skinId)?.Audition.Localized ?? L.T("你好，我已经准备好了。今天有什么想聊的，就慢慢告诉我吧。我们一起把事情做好，也别忘了休息。", "Hello, I'm here for you. Let's take things one at a time, and remember to rest.")
             };
             _voiceStudioDrafts.Add(skinId, draft);
         }

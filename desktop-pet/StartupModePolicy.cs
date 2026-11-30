@@ -12,7 +12,7 @@ internal static class StartupModePolicy
     // Keep this explicit list aligned with Main's returning test branches and
     // synthetic smoke modes. Unknown arguments may otherwise reach the real app.
     internal static bool IsIsolatedDiagnostic(string[] args) => !UsesRealConnection(args) && args.Any(value => value is
-        "--chat-api-test" or "--api-dashboard-test" or "--api-settings-ui-test" or
+        "--chat-api-test" or "--api-dashboard-test" or "--api-settings-ui-test" or "--task-continuity-test" or "--task-continuity-ui-test" or
         "--screen-understanding-test" or "--screen-understanding-ui-test" or "--screen-capture-test" or "--screen-capture-worker" or
         "--work-companion-test" or "--work-companion-settings-test" or "--work-companion-ui-test" or "--work-companion-navigation-test" or "--work-companion-probe-test" or
         "--ollama-activity-ui-test" or "--ollama-activity-test" or "--ollama-activity-probe-test" or

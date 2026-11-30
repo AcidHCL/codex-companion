@@ -242,10 +242,10 @@ internal static class DragAnimationIntegrationChecks
 
             Trace("other-skin-regression");
             pet.SelectSkin("gemini");
+            await WaitState("working", timeoutMs: 20000);
             controller.BeginDrag();
-            await Task.Delay(100);
-            Require(pet.CurrentSkin.Id == "gemini" && pet.CurrentScenePack == null && pet.SceneRenderer == null,
-                "other characters retain their current appearance while dragged");
+            await WaitState("drag");
+            Require(pet.CurrentScenePack?.SkinId == "gemini", "Gemini uses its own lift and struggle animation");
             controller.EndDrag();
             pet.SelectSkin("deepseek");
             await WaitState("working", timeoutMs: 20000);

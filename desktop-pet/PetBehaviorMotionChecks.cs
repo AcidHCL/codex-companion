@@ -50,10 +50,12 @@ internal static class PetBehaviorMotionChecks
             timeout.Start();
             try
             {
-                var skins = SkinCatalog.Load(AppContext.BaseDirectory);
+                var installed = SkinCatalog.Load(AppContext.BaseDirectory);
+                var plain = installed[0] with { Id = "fixture-static" };
+                var skins = installed.Append(plain).ToArray();
                 var settings = new DesktopSettings
                 {
-                    SkinId = skins.First(skin => skin.Id != "deepseek").Id, Size = 200,
+                    SkinId = plain.Id, Size = 200,
                     MovementEnabled = false, MotionEnabled = false, SoundEnabled = false, Topmost = false,
                     CodexEnabled = false, CodexMessagesEnabled = false, NotificationsEnabled = false
                 };

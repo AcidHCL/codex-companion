@@ -189,9 +189,28 @@ internal static class GptAnimationIntegrationChecks
                 pet.SelectSkin("gpt"); await WaitScene("idle");
                 Require(pet.CurrentScenePack?.Id == BundledSceneAnimations.GptId && settings.DeepSeekAnimationPackId == BundledSceneAnimations.DeepSeekRedrawnId,
                     "Returning to GPT restores its own pack without changing DeepSeek preference");
-                pet.SelectSkin("gemini");
-                await Wait(() => pet.CurrentScenePack == null && pet.SceneRenderer == null && !pet.IsSceneLoading, "Gemini static default");
-                Require(!pet.UsesBuiltInScenes, "Other character skins retain their existing static defaults");
+                foreach (var skin in SkinCatalog.Load(AppContext.BaseDirectory).Where(s => s.Id != "gpt" && s.Id != "deepseek"))
+                {
+                    pet.SelectSkin(skin.Id);
+                    await WaitScene("idle");
+                    Require(pet.UsesBuiltInScenes && pet.CurrentScenePack?.SkinId == skin.Id && !pet.CanSing,
+                        skin.Name + " opens its own animated idle and expression menu");
+                    pet.SetChatBusy(true);
+                    var started = await WaitScene("working");
+                    string? workRequest = started.GetProperty("requestId").GetString();
+                    await WaitAsync(async () =>
+                    {
+                        var current = await Read();
+                        return current.GetProperty("requestId").GetString() == workRequest &&
+                            current.GetProperty("displayedAction").GetString() == "working" &&
+                            current.GetProperty("cycles").GetInt32() > 0 &&
+                            current.GetProperty("draws").GetInt32() > started.GetProperty("draws").GetInt32();
+                    }, skin.Name + " work cycle");
+                    pet.SetChatBusy(false); await WaitScene("idle");
+                    Require(pet.CurrentSceneAction == "idle", skin.Name + " completes the working loop and returns to idle");
+                    await pet.PreviewSceneAsync("happy"); await WaitScene("happy");
+                    pet.StopScenePreview(); await WaitScene("idle");
+                }
                 pet.SelectSkin("gpt"); await WaitScene("idle");
                 pet.DisplayLifecycle!.SimulateSignal(DisplayLifecycleSignal.SessionLocked);
                 Require(pet.SceneRenderer == null, "Lock releases the GPT renderer");

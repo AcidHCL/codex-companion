@@ -39,6 +39,7 @@ internal static class ScreenUnderstandingModelChecks
             Output(text: "", expression: "happy"), "```json\n" + valid + "\n```"
         }) Check(ScreenUnderstandingPlanner.Parse(invalid, false) == null, "invalid_output_is_rejected_" + checks.Count);
         Check(ScreenUnderstandingPlanner.Parse(Output(text: new string('a', 181)), true) == null, "english_reply_length_is_bounded");
+        await CheckScreenTasks(Check);
         Check(ScreenUnderstandingPlanner.IsBoundedImage(Png) &&
             !ScreenUnderstandingPlanner.IsBoundedImage("data:image/png;base64," + Png) &&
             !ScreenUnderstandingPlanner.IsBoundedImage("not an image") &&
@@ -179,6 +180,49 @@ internal static class ScreenUnderstandingModelChecks
         }
         finally { L.Initialize(original); }
         return new { passed = true, checks, realModelRequests = 0, realScreenshots = 0, realWindowReads = 0, historyAccess = false };
+    }
+
+    private static async Task CheckScreenTasks(Action<bool, string> check)
+    {
+        const string row = "[ ] Compare the two vineyard harvests";
+        const string source = "My tasks\n" + row;
+        const string paraphrase = "Review differences between the harvests";
+        int calls = 0;
+        bool askedForTask = false;
+        async Task<ScreenAnalysis?> Analyze(string visible, string quote = row, string task = paraphrase,
+            bool allowed = true, bool silent = false, string title = "Project board")
+        {
+            string output = JsonSerializer.Serialize(new { activity = "work", confidence = .96, reusable_app = false,
+                summary = "A checklist is visible.", text = silent ? "" : "One step at a time.", expression = "none",
+                task_summary = task, task_evidence = quote });
+            return await ScreenUnderstandingPlanner.AnalyzeAsync((_, instruction, _, _, _) =>
+            {
+                calls++;
+                askedForTask = instruction.Contains("task_evidence", StringComparison.Ordinal);
+                return Task.FromResult<string?>(output);
+            }, new(true, true, true, "") { ContextLength = 32768 }, "selected:latest", "deepseek",
+                Candidate() with { AllowTaskHint = allowed, Title = title }, Capture() with { Text = visible }, CancellationToken.None);
+        }
+
+        var hint = (await Analyze(source))?.TaskHint;
+        check(calls == 1 && askedForTask && hint?.Summary == paraphrase && hint.EvidenceKey.Length == 64 &&
+            hint.EvidenceKey.All(char.IsAsciiHexDigit), "task_hint_uses_one_existing_request_and_returns_only_paraphrase_and_hash");
+        var alternate = (await Analyze(source, task: "Check both harvests side by side"))?.TaskHint;
+        check(alternate != null && alternate.EvidenceKey == hint!.EvidenceKey, "different_paraphrases_have_the_same_source_identity");
+        check((await Analyze(source, allowed: false)) is { TaskHint: null } && !askedForTask, "no_screen_task_permission_ignores_unsolicited_task");
+        check((await Analyze("")) is { TaskHint: null } && !askedForTask, "image_alone_has_no_task_evidence");
+        check((await Analyze(source, silent: true)) is { TaskHint: null }, "silent_screen_analysis_cannot_create_task");
+        check((await Analyze(source, quote: "[ ] Compare a different vineyard")) is { TaskHint: null }, "invented_task_row_rejected");
+        check((await Analyze(source, task: "Prepare the quarterly finance report")) is { TaskHint: null }, "unrelated_task_summary_rejected");
+        check((await Analyze(source, task: "Compare the two vineyard harvests")) is { TaskHint: null }, "verbatim_task_title_rejected");
+        check((await Analyze(source, title: "Example task board")) is { TaskHint: null } && !askedForTask, "article_examples_cannot_create_tasks");
+        check((await Analyze("Team board\n" + row)) is { TaskHint: null }, "no_evidence_of_personal_list");
+        check((await Analyze("My tasks\nAssigned to someone else\n" + row)) is { TaskHint: null }, "sidebar_label_cannot_claim_ownership_of_unrelated_rows");
+        check((await Analyze("My tasks\n[x] Compare the two vineyard harvests", quote: "[x] Compare the two vineyard harvests"))
+            is { TaskHint: null }, "checked_off_item_cannot_create_task");
+        const string zh = "待办：整理两个实验组的观测数据";
+        check((await Analyze("我的待办\n" + zh, zh, "对比实验两组所得的数据"))?.TaskHint?.Summary == "对比实验两组所得的数据",
+            "chinese_personal_list_with_explicit_open_marker_supports_a_grounded_paraphrase");
     }
 
     internal const string Png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a1S8AAAAASUVORK5CYII=";

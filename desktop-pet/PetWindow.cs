@@ -248,19 +248,22 @@ internal sealed partial class PetWindow : Window
         foreach (var skin in _skins)
         {
             var item = new MenuItem { Header = skin.Name, IsCheckable = true, IsChecked = CurrentLive2DModel == null && skin.Id == CurrentSkin.Id };
-            item.Click += (_, _) => { SelectSkin(skin.Id); Say(L.T("现在是 ", "Now using ") + skin.Name); };
+            item.Click += (_, _) => { SelectSkin(skin.Id); Say(PetCharacterScripts.Find(skin.Id) != null ? PetPersona.SkinGreeting(skin.Id, skin.Name) : L.T("现在是 ", "Now using ") + skin.Name); };
             skinsMenu.Items.Add(item);
         }
         menu.Items.Add(skinsMenu);
         AddMenu(menu, L.T("Live2D 模型…", "Live2D models…"), OpenLive2DLibrary);
         AddMenu(menu, L.T("场景动画与导入…", "Scene animations and import…"), OpenSceneLibrary);
-        var sing = new MenuItem { Header = L.T("唱 Let Me Go", "Sing Let Me Go"), IsEnabled = CanSing && !IsSinging };
-        sing.Click += (_, _) => ObserveRendererOperation(SingAsync()); menu.Items.Add(sing);
-        var stopSong = new MenuItem { Header = L.T("停止唱歌", "Stop singing"), IsEnabled = IsSinging };
-        stopSong.Click += (_, _) => StopSinging(); menu.Items.Add(stopSong);
         var emotions = new MenuItem { Header = L.T("表演与情绪", "Performances & emotions") };
-        foreach (string action in PetPerformanceCatalog.Installed(CurrentScenePack).Where(action => action != "sing"))
+        foreach (string action in PetPerformanceCatalog.Installed(CurrentScenePack))
         {
+            if (action == "sing")
+            {
+                var song = new MenuItem { Header = IsSinging ? L.T("停止唱歌", "Stop singing") : PetPerformanceCatalog.Label(action), IsEnabled = IsSinging || CanSing };
+                song.Click += (_, _) => { if (IsSinging) StopSinging(); else ObserveRendererOperation(SingAsync()); };
+                emotions.Items.Add(song);
+                continue;
+            }
             var expression = new MenuItem { Header = PetPerformanceCatalog.Label(action), IsEnabled = CanPlayPerformance(action) };
             expression.Click += (_, _) => ObserveRendererOperation(PreviewSceneAsync(action)); emotions.Items.Add(expression);
         }
@@ -340,9 +343,8 @@ internal sealed partial class PetWindow : Window
 
     private static BitmapImage LoadDefaultSkinImage(SkinInfo skin)
     {
-        if (BundledSceneAnimations.SupportsSkin(skin.Id))
+        if (BundledSceneAnimations.DefaultFolder(skin.Id) is { } folder)
         {
-            string folder = skin.Id == "gpt" ? "gpt-small" : "deepseek-small";
             string directory = Path.Combine(AppContext.BaseDirectory, "assets", "scenes", folder, "frames", "idle");
             foreach (string name in new[] { "01.png", "001.png" })
             {

@@ -12,6 +12,10 @@ internal sealed record WorkReactionReply(string Text, string? Expression)
 {
     public string EventSummary { get; init; } = "";
     internal string? TargetConversationId { get; init; }
+    internal Func<bool>? CanPresent { get; init; }
+    internal Action<string, long>? OnShown { get; init; }
+    internal string? UnfinishedTask { get; init; }
+    internal string? TaskEvidenceKey { get; init; }
     // An optional layer may learn context without displaying a remark. Only the
     // host can set this flag; model JSON never controls lifecycle or persistence.
     public bool ContextOnly { get; init; }

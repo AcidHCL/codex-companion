@@ -55,7 +55,7 @@ internal sealed class WorkCompanionModule : IDisposable
     {
         string context = _host.Capture().ContextKey;
         if (_context == context) return;
-        _context = context; _controller.ClearTransientState();
+        _context = context; _controller.HostContextChanged();
     }
     private void CodexTransition(PetNotice notice)
     {

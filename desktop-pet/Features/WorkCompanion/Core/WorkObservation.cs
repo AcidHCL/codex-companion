@@ -33,4 +33,5 @@ internal sealed record WorkReactionCandidate(string Id, string Kind, DateTimeOff
     // Target identity remains internal; it is never part of an LLM prompt.
     public string? WindowKey { get; init; }
     public string? ContextRequestKey { get; init; }
+    internal bool AllowTaskHint { get; init; }
 }

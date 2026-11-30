@@ -167,7 +167,7 @@ internal sealed partial class PetWindow
     {
         "deepseek" => L.T("哼，本鲸已经准备好啦！任务完成后记得请我吃一碗白米饭。", "Hmph, this whale is ready! When the work is done, remember to treat me to a bowl of rice."),
         "gpt" => L.T("宝库先锁好了。有什么事，交给小龙娘看看。放心，认真帮忙可不收金币。", "The treasure vault is locked. Tell your little dragon what's on your mind. Don't worry, helping you costs no gold."),
-        _ => L.T("你好，我是", "Hello, I'm ") + CurrentSkin.Name + L.T("。声音已经准备好了，我们开始聊天吧。", ". My voice is ready. Let's have a chat.")
+        _ => PetCharacterScripts.Find(CurrentSkin.Id)?.Audition.Localized ?? L.T("你好，我是", "Hello, I'm ") + CurrentSkin.Name + L.T("。声音已经准备好了，我们开始聊天吧。", ". My voice is ready. Let's have a chat.")
     }, PetSpeechSource.Preview);
     public void StopSpeech() => _voice?.Stop();
 

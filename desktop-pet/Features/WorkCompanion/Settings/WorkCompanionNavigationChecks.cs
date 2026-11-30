@@ -14,7 +14,7 @@ using System.Windows.Threading;
 namespace DesktopPet.WorkCompanion;
 
 // Exercises the real settings shell through its generic page contribution.
-// No module, sensor, Ollama client, voice worker, or user store is constructed.
+// Optional modules use injected settings/data. No sensor, model or user store is needed.
 internal static class WorkCompanionNavigationChecks
 {
     internal static int Run()
@@ -76,9 +76,16 @@ internal static class WorkCompanionNavigationChecks
                     var host = new FakeHost();
                     WorkCompanionSettingsView? featureView = null;
                     int creationsBefore = viewCreations;
+                    var pages = new List<PetSettingsPage> { new("WorkCompanion", L.T("主动陪伴", "Proactive companion"), () =>
+                        { viewCreations++; return featureView = new WorkCompanionSettingsView(host); }) };
+#if TASK_CONTINUITY
+                    using var store = new TaskContinuity.TaskContinuityStore(":memory:");
+                    using var continuity = new TaskContinuity.TaskContinuityModule(settings, null,
+                        new TaskContinuity.TaskContinuityOptionsStore(Path.Combine(evidence, "fixture-options.json")), store);
+                    pages.Add(new("TaskContinuity", L.T("待续事项", "Unfinished tasks"), continuity.CreateSettingsView));
+#endif
                     window = new AppSettingsWindow(pet, modelServices: services, voiceStudio: new EmptyStudio(),
-                        extraPages: new[] { new PetSettingsPage("WorkCompanion", L.T("主动陪伴", "Proactive companion"), () =>
-                        { viewCreations++; return featureView = new WorkCompanionSettingsView(host); }) })
+                        extraPages: pages)
                     { ShowActivated = false, ShowInTaskbar = false };
                     window.Show(); await Settle(window);
                     Check(featureView != null && featureView.Visibility == Visibility.Collapsed && host.SubscriberCount == 1,
@@ -101,6 +108,14 @@ internal static class WorkCompanionNavigationChecks
                     Check(Walk(window).OfType<ModelSettingsView>().Single().IsVisible && !featureView.IsVisible,
                         "existing_models_page_is_still_reachable_" + language);
                     Check(host.SubscriberCount == 1, "hiding_feature_does_not_dispose_its_page_" + language);
+#if TASK_CONTINUITY
+                    var taskNav = Named<Button>(window, "SettingsNavTaskContinuity");
+                    Click(window, taskNav.Name); await Settle(window);
+                    Check(AutomationProperties.GetName(taskNav) == L.T("待续事项", "Unfinished tasks") &&
+                        AutomationProperties.GetItemStatus(taskNav) == L.T("当前页面", "Current page") &&
+                        Named<CheckBox>(window, "TaskContinuityEnabled").IsVisible && !featureView.IsVisible &&
+                        !Walk(window).OfType<ModelSettingsView>().Single().IsVisible, "unfinished_tasks_accessible_via_settings_navigation_" + language);
+#endif
                     Click(window, "SettingsNavGeneral"); await Settle(window);
                     Check(Named<GeneralSettingsView>(window, "GeneralSettingsView").IsVisible && !featureView.IsVisible,
                         "existing_general_page_is_still_reachable_" + language);
@@ -125,18 +140,21 @@ internal static class WorkCompanionNavigationChecks
                     Check(scroll.HorizontalScrollBarVisibility == ScrollBarVisibility.Disabled && scroll.ExtentWidth <= scroll.ViewportWidth + 1,
                         "minimum_width_needs_no_horizontal_scrolling_" + language);
                     var contextControl = Named<CheckBox>(window, "WorkCompanionWorkEnabled");
-                    var contextCard = Walk(window).OfType<Border>().Single(border => border.Child is Panel panel && panel.Children.Contains(contextControl));
+                    var contextCard = EnclosingCard(contextControl, featureView);
                     contextCard.BringIntoView(); await Settle(window);
-                    Check(new[] { "WorkCompanionWorkEnabled", "WorkCompanionGameEnabled", "WorkCompanionMediaEnabled", "WorkCompanionDailyEnabled", "WorkCompanionQuietFullscreen" }
+                    Check(new[] { "WorkCompanionWorkEnabled", "WorkCompanionGameEnabled", "WorkCompanionMediaEnabled", "WorkCompanionDailyEnabled" }
                         .All(name => Fits(window, Named<CheckBox>(window, name))),
-                        "four_contexts_and_fullscreen_control_are_reachable_at_minimum_size_" + language);
+                        "four_contexts_are_reachable_at_minimum_size_" + language);
                     window.SavePreview(Path.Combine(evidence, "companion-contexts-minimum-" + suffix + ".png"));
+                    var fullscreen = Named<CheckBox>(window, "WorkCompanionQuietFullscreen");
+                    fullscreen.BringIntoView(); await Settle(window);
+                    Check(Fits(window, fullscreen), "fullscreen_control_reachable_in_reactions_at_minimum_size_" + language);
 
                     host.UpdateOptions(host.Options with { AppActivities = new Dictionary<string, string>
                     { ["mygame"] = "game", ["chrome"] = "daily", ["vlc"] = "media", ["code"] = "work" } });
                     var mappingList = Named<ListBox>(window, "WorkCompanionActivityList");
                     mappingList.SelectedItem = mappingList.Items.Cast<ListBoxItem>().Single(item => Equals(item.Tag, "mygame"));
-                    var mappingCard = Walk(window).OfType<Border>().Single(border => border.Child is Panel panel && panel.Children.Contains(mappingList));
+                    var mappingCard = EnclosingCard(mappingList, featureView);
                     mappingCard.BringIntoView(); await Settle(window);
                     Check(Fits(window, Named<TextBox>(window, "WorkCompanionActivityApp")) && Fits(window, Named<ComboBox>(window, "WorkCompanionActivityChoice")) &&
                         Fits(window, mappingList) && Fits(window, Named<Button>(window, "WorkCompanionSaveActivity")) && Fits(window, Named<Button>(window, "WorkCompanionRemoveActivity")),
@@ -202,6 +220,13 @@ internal static class WorkCompanionNavigationChecks
     {
         Point origin = element.TransformToAncestor(window).Transform(new Point());
         return element.IsVisible && element.ActualWidth > 0 && origin.X >= 0 && origin.X + element.ActualWidth <= window.ActualWidth;
+    }
+    private static Border EnclosingCard(FrameworkElement element, WorkCompanionSettingsView page)
+    {
+        var cards = ((ScrollViewer)page.Content).Content;
+        for (DependencyObject? parent = element; parent != null; parent = VisualTreeHelper.GetParent(parent))
+            if (parent is Border card && ReferenceEquals(VisualTreeHelper.GetParent(card), cards)) return card;
+        throw new InvalidOperationException("No settings card contains " + element.Name);
     }
     private static bool Fits(Window window, FrameworkElement element)
     {

@@ -297,8 +297,9 @@ internal static class DisplayRecoveryIntegrationChecks
                 Check(pet.CurrentSkin.Id == "gemini" && pet.SceneRenderer == null, "Changing character while displays are off remains detached");
                 hostLifecycle.SimulateSignal(DisplayLifecycleSignal.DisplayOn);
                 Check(await hostLifecycle.RestorePendingAsync(), "Pet can recover a character changed during display suspension");
-                Check(pet.CurrentSkin.Id == "gemini" && pet.CurrentScenePack == null && pet.SceneRenderer == null && settings.ScenePackId == null,
-                    "A changed character does not inherit the previous DeepSeek animation pack");
+                await WaitForAsync(() => Task.FromResult(pet.SceneRenderer?.IsPlaying == true && pet.CurrentSceneAction == "idle"), 45000);
+                Check(pet.CurrentSkin.Id == "gemini" && pet.CurrentScenePack?.SkinId == "gemini" && settings.ScenePackId == pet.CurrentScenePack.Id,
+                    "A changed character restores its own animation after the display returns");
                 hostLifecycle.SimulateSignal(DisplayLifecycleSignal.DisplayChanged);
                 Check(hostLifecycle.RecoveryScheduled, "Host close test starts with a queued display recovery");
                 pet.Close(); pet = null;

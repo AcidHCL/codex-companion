@@ -619,7 +619,7 @@ internal sealed class PetApplication : Application
             }, (notice, presentation) =>
             {
                 if (presentation.Expanded) _pet.SayScheduledTask(presentation.Text);
-                else _pet.Say(presentation.Text);
+                else _pet.Say(PetPersona.NoticeSpeech(_pet.CurrentSkin.Id, notice, presentation.Text));
                 _tray.ShowBalloon(notice.Title, presentation.Body);
                 if (notice.Kind == "complete") _pet.Bounce();
             });
@@ -639,7 +639,7 @@ internal sealed class PetApplication : Application
         }
         else
         {
-            _pet.Say(GraphicsRecovery.CompatibilityMode ? L.T("已进入显示兼容模式，重启桌宠可重试动画。", "Display compatibility mode is active. Restart the pet to retry animations.") : L.T("点我会回应，右键图标栏可以聊天。别一直戳哦～", "Click me for a reaction, or right-click to chat. Easy on the poking!"));
+            _pet.Say(GraphicsRecovery.CompatibilityMode ? L.T("已进入显示兼容模式，重启桌宠可重试动画。", "Display compatibility mode is active. Restart the pet to retry animations.") : PetPersona.StartupGreeting(_pet.CurrentSkin.Id));
             if (GraphicsRecovery.IsRecoveryLaunch)
                 _tray.ShowBalloon(L.T("桌宠已恢复", "AI Pet recovered"), GraphicsRecovery.CompatibilityMode ? L.T("显示设备连续异常，已暂时使用静态待机；皮肤与动画设置已保留。", "Repeated display failures: using a static idle image for now. Skin and animation settings have been preserved.") : L.T("显示渲染异常后已自动重启，原设置已保留。", "Restarted automatically after a rendering failure. Your settings have been preserved."));
             else if (Environment.GetCommandLineArgs().Contains("--settings")) ShowSettings();
@@ -853,6 +853,7 @@ internal sealed class PetApplication : Application
                     AppVersion.ProductLabel, MessageBoxButton.OK, MessageBoxImage.Warning);
                 return null;
             }
+            _optionalFeatures?.AttachChat(_chatWindow);
             _chatWindow.Closed += (_, _) => { _chatWindow = null; _behavior?.RefreshMode(); };
             _chatWindow.ModelSelectionChanged += () => { _settingsWindow?.ModelSelectionChanged(); _noticePresenter?.Revalidate(); };
         }

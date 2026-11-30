@@ -1,4 +1,8 @@
-AI Pet 1.30.2：场景动画与桌面移动
+AI Pet 1.45.0 · 场景动画和桌面移动
+
+九个角色的基础动作和表情（1.45.0）
+在换装页选择角色，会自动使用该角色的基础动画。在“表演与情绪”可试播开心、生气、受惊和害羞，在“场景动画”可预览待机、工作、拎起、下落、落地及左右行走、跳跃、攀爬和翻上窗沿。桌面上的移动仍使用原有的桌面行走与窗口互动设置。
+All nine characters have their own basic animations. Choose a skin in Wardrobe, try its expressions under Performances & emotions, or open Scene animations to preview its movement. Desktop walking and window interaction use the existing movement settings.
 
 GPT 小白龙
 选择 GPT 即启用独立内置包 assets/scenes/gpt-small，包含 17 个动作、120 张 512×512 透明 PNG。待机、工作、左右走路、下落和落地各 8 帧；拖拽 4 帧拎起加 8 帧挣扎；开心、生气、受惊、害羞以及左右跳跃、攀爬、翻顶各 6 帧。采用 DeepSeek 旧版逐帧时长，左右方向配对镜像，不使用程序补帧。

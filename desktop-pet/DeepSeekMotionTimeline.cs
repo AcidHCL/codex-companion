@@ -31,8 +31,7 @@ internal static class DeepSeekMotionTimeline
 
     public static DeepSeekMotionProfile ForPack(SceneAnimationPack pack)
     {
-        bool gpt = pack.Id == BundledSceneAnimations.GptId;
-        if (pack.Id != RedrawnPackId && !gpt) return Legacy;
+        if (!BundledSceneAnimations.IsBuiltIn(pack.Id) || pack.Id == BundledSceneAnimations.DeepSeekId) return Legacy;
         string path = Path.Combine(pack.RootDirectory, "motion.json");
         using var stream = SceneFileAccess.OpenChecked(path);
         if (stream.Length > 256 * 1024) throw new InvalidDataException("Motion metadata is too large.");
@@ -52,9 +51,10 @@ internal static class DeepSeekMotionTimeline
         {
             var value = root.GetProperty("clips").GetProperty(action);
             int[] durations = value.GetProperty("durationsMs").EnumerateArray().Select(v => v.GetInt32()).ToArray();
-            int count = gpt ? 6 : action.StartsWith("climb-top-", StringComparison.Ordinal) ? 36 : 20;
-            if (!pack.Actions.TryGetValue(action, out var scene) || scene.Loop.Frames.Length != count
-                || durations.Length != count || durations.Any(ms => ms is < 17 or > 1000)
+            if (!pack.Actions.TryGetValue(action, out var scene))
+                throw new InvalidDataException("Missing motion artwork: " + action);
+            int count = scene.Loop.Type == "spritesheet" ? scene.Loop.FrameCount : scene.Loop.Frames.Length;
+            if (count < 3 || durations.Length != count || durations.Any(ms => ms is < 17 or > 1000)
                 || scene.Loop.DurationsMs == null || !durations.SequenceEqual(scene.Loop.DurationsMs))
                 throw new InvalidDataException("Motion frame timing does not match artwork: " + action);
             Point[]? contacts = value.TryGetProperty("contacts", out var points) ? points.EnumerateArray().Select(ReadPoint).ToArray() : null;

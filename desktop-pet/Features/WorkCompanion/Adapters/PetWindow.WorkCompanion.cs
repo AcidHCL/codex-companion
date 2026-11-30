@@ -33,12 +33,14 @@ internal sealed partial class PetWindow
         long expectedBubble, CancellationToken ct, OllamaChatWindow session)
     {
         Dispatcher.VerifyAccess(); ct.ThrowIfCancellationRequested();
-        if (WorkReactionBlockCode(session) != null || SpeechBubbleRevision != expectedBubble) return WorkPresentation.Skipped;
+        if (WorkReactionBlockCode(session) != null || SpeechBubbleRevision != expectedBubble || reply.CanPresent?.Invoke() == false)
+            return WorkPresentation.Skipped;
         ShowSpeechBubble(reply.Text);
         _workBubbleRevision = SpeechBubbleRevision;
         // Commit before any asynchronous animation or user follow-up can switch the chat.
-        var result = session.TrySaveCompanionReaction(reply.TargetConversationId, reply.Text, reply.EventSummary)
+        var result = session.TrySaveCompanionReaction(reply.TargetConversationId, reply.Text, reply.EventSummary, out long sequence)
             ? WorkPresentation.SavedToChat : WorkPresentation.Shown;
+        if (reply.TargetConversationId is { } chatId) reply.OnShown?.Invoke(chatId, sequence);
         if (result == WorkPresentation.Shown) CompanionDiagnostics.Record("presentation", "chat_save_failed");
         if (speak)
         {
