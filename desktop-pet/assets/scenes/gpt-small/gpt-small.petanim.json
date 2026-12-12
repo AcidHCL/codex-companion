@@ -181,25 +181,7 @@
       "repeat": false
     },
     "angry": {
-      "loop": {
-        "type": "frames",
-        "frames": [
-          "frames/angry/01.png",
-          "frames/angry/02.png",
-          "frames/angry/03.png",
-          "frames/angry/04.png",
-          "frames/angry/05.png",
-          "frames/angry/06.png"
-        ],
-        "durationsMs": [
-          220,
-          120,
-          180,
-          480,
-          180,
-          440
-        ]
-      },
+      "loop": {"type": "video", "file": "baseline-48fps/angry.webm"},
       "repeat": false
     },
     "startled": {

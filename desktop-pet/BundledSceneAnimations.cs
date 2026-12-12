@@ -10,14 +10,15 @@ namespace DesktopPet;
 internal static class BundledSceneAnimations
 {
     public const string DeepSeekId = "builtin-deepseek-small";
+    public const string DeepSeekClassicAngerId = DeepSeekId + "-classic-anger";
     public const string DeepSeekClassicId = "builtin-deepseek-small-classic";
     public const string DeepSeekRedrawnId = "builtin-deepseek-small-redrawn-24fps";
     public const string GptId = "builtin-gpt-small";
 
-    internal sealed record Definition(string Skin, string Folder, string Chinese, string English, bool Classic = false)
+    internal sealed record Definition(string Skin, string Folder, string Chinese, string English, string Suffix = "")
     {
-        public string Id => "builtin-" + Folder + (Classic ? "-classic" : "");
-        public string Manifest => Skin + (Classic ? "-small-classic.petanim.json" : "-small.petanim.json");
+        public string Id => "builtin-" + Folder + Suffix;
+        public string Manifest => Skin + "-small" + Suffix + ".petanim.json";
     }
 
     internal static IReadOnlyList<Definition> Packs { get; } = BuildDefinitions();
@@ -29,8 +30,9 @@ internal static class BundledSceneAnimations
         {
             string skin = name.ToLowerInvariant();
             string folder = skin + "-small";
-            packs.Add(new(skin, folder, name + " · 48 FPS 待机与工作", name + " · 48 FPS idle and work"));
-            packs.Add(new(skin, folder, name + " · 经典动画", name + " · Classic animations", Classic: true));
+            packs.Add(new(skin, folder, name + " · 48 FPS 待机、工作与生气", name + " · 48 FPS idle, work and anger"));
+            packs.Add(new(skin, folder, name + " · 仅生气用旧版", name + " · Classic anger only", "-classic-anger"));
+            packs.Add(new(skin, folder, name + " · 经典动画", name + " · Classic animations", "-classic"));
             if (skin == "deepseek")
                 packs.Add(new(skin, "deepseek-small-redrawn-24fps", "DeepSeek · 24 FPS 重绘版", "DeepSeek · 24 FPS redrawn animations"));
         }
@@ -40,7 +42,7 @@ internal static class BundledSceneAnimations
     private static Definition? FindDefinition(string? skinId, string? packId = null) => Packs.FirstOrDefault(p =>
         string.Equals(p.Skin, skinId, StringComparison.OrdinalIgnoreCase) && (packId == null || p.Id == packId));
 
-    public static bool IsDeepSeekBuiltIn(string? id) => id is DeepSeekId or DeepSeekClassicId or DeepSeekRedrawnId;
+    public static bool IsDeepSeekBuiltIn(string? id) => id is DeepSeekId or DeepSeekClassicAngerId or DeepSeekClassicId or DeepSeekRedrawnId;
     public static bool IsBuiltIn(string? id) => id != null && Packs.Any(p => p.Id == id);
     public static bool SupportsSkin(string? skinId) => FindDefinition(skinId) != null;
     internal static string? DefaultFolder(string skinId) => FindDefinition(skinId)?.Folder;

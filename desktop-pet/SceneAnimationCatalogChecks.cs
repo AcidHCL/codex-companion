@@ -139,6 +139,8 @@ internal static class SceneAnimationCatalogChecks
                 string defaultId = "builtin-" + skin.Id + "-small";
                 string classicId = skin.Id == "deepseek" ? BundledSceneAnimations.DeepSeekClassicId : defaultId + "-classic";
                 var current = BundledSceneAnimations.FindForSkin(skin.Id) ?? throw new InvalidDataException("Missing default animations: " + skin.Id);
+                var previous = BundledSceneAnimations.FindForSkin(skin.Id, defaultId + "-classic-anger")
+                    ?? throw new InvalidDataException("Missing classic anger option: " + skin.Id);
                 var classic = BundledSceneAnimations.FindForSkin(skin.Id, classicId) ?? throw new InvalidDataException("Missing classic animations: " + skin.Id);
                 classicPacks.Add(skin.Id, classic);
                 Check(current.Id == defaultId && classic.Id == classicId && BundledSceneAnimations.IsBuiltIn(defaultId) &&
@@ -154,10 +156,25 @@ internal static class SceneAnimationCatalogChecks
                     Check(fallback.Repeat && fallback.Loop.Type == "frames" && fallback.Loop.Frames.Length ==
                         (state == "idle" ? 8 : classicWorkFrames[skin.Id]), skin.Name + " retains its original PNG sequence for " + state);
                 }
-                Check(current.RootDirectory == classic.RootDirectory && current.Actions.Keys.Order().SequenceEqual(classic.Actions.Keys.Order()) &&
-                    current.Actions.Where(pair => pair.Key is not ("idle" or "working")).All(pair =>
+                const string angerVideo = "baseline-48fps/angry.webm";
+                Check(current.Actions["angry"] is { Repeat: false, Start: null, End: null, Audio: null, Thoughts: null,
+                    Loop: { Type: "video", File: angerVideo } } && current.Files.Contains(angerVideo),
+                    skin.Name + " plays the silent anger video once.");
+                Check(classic.Actions["angry"] is { Repeat: false, Loop: { Type: "frames", Frames.Length: 6 } } &&
+                    classic.Actions["angry"].Loop.DurationsMs?.SequenceEqual(new[] { 220, 120, 180, 480, 180, 440 }) == true &&
+                    !previous.Files.Contains(angerVideo) && !classic.Files.Contains(angerVideo),
+                    skin.Name + " keeps the original six timed PNGs without needing the new video for rollback.");
+                Check(previous.Id == defaultId + "-classic-anger" && previous.SkinId == skin.Id &&
+                    previous.RootDirectory == current.RootDirectory && current.RootDirectory == classic.RootDirectory &&
+                    previous.Actions.Count == current.Actions.Count && classic.Actions.Count == current.Actions.Count &&
+                    current.Actions.All(pair => JsonSerializer.Serialize(previous.Actions[pair.Key]) ==
+                        JsonSerializer.Serialize(pair.Key == "angry" ? classic.Actions[pair.Key] : pair.Value)) &&
+                    previous.Actions.Where(pair => pair.Key is not ("idle" or "working")).All(pair =>
                         JsonSerializer.Serialize(pair.Value) == JsonSerializer.Serialize(classic.Actions[pair.Key])),
-                    skin.Name + " keeps the same movement, expressions, performances, timing and audio across both versions.");
+                    skin.Name + " can roll back just anger while keeping the 48 FPS idle and work loops.");
+                Check(BundledSceneAnimations.IsDeepSeekBuiltIn(previous.Id) == (skin.Id == "deepseek") &&
+                    DeepSeekMotionTimeline.ForPack(previous).IsLegacy == DeepSeekMotionTimeline.ForPack(current).IsLegacy,
+                    skin.Name + " keeps its own motion profile on rollback.");
             }
             var classicDeepSeek = classicPacks["deepseek"];
             var redrawn = BundledSceneAnimations.FindForSkin("deepseek", BundledSceneAnimations.DeepSeekRedrawnId)

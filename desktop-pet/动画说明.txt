@@ -1,7 +1,7 @@
-AI Pet 1.46.0 · 场景动画和桌面移动
+AI Pet 1.46.1 · 场景动画和桌面移动
 
-九个角色的默认待机与工作循环均为 48 FPS。打开「场景动画」，选中当前角色的「经典动画」并点击「使用选中动画包」即可回档；选择「48 FPS 待机与工作」可切回新版。DeepSeek 另保留 24 FPS 重绘版。
-All nine characters use 48 FPS idle and work loops by default. In Scene animations, select the character’s Classic animations or 48 FPS idle and work pack, then choose Use selected pack. DeepSeek also has a separate 24 FPS redrawn pack.
+九个角色默认使用 48 FPS 待机、工作与生气动画。生气播放一次后恢复待机或工作。要回档，请打开「场景动画」，选中对应角色的「仅生气用旧版」或「经典动画」，点击「使用选中动画包」。前者保留 48 FPS 待机与工作，后者恢复整套经典动画。DeepSeek 另有 24 FPS 重绘版。
+All nine characters use 48 FPS idle, work and anger animations. Anger plays once, then idle or work resumes. In Scene animations, choose Classic anger only to keep the 48 FPS loops or Classic animations to revert the full pack. Select Use selected pack. DeepSeek also has a 24 FPS redrawn pack.
 
 九个角色的基础动作和表情（1.45.0）
 在换装页选择角色，会自动使用该角色的基础动画。在“表演与情绪”可试播开心、生气、受惊和害羞，在“场景动画”可预览待机、工作、拎起、下落、落地及左右行走、跳跃、攀爬和翻上窗沿。桌面上的移动仍使用原有的桌面行走与窗口互动设置。

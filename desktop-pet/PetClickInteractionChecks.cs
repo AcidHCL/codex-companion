@@ -218,7 +218,11 @@ internal static class PetClickInteractionChecks
                 await Click(at, "happy", 1);
                 await Click(at.AddMilliseconds(150), "startled", 2);
                 await Click(at.AddMilliseconds(300), "angry", 3);
+                var anger = await ReadScene();
                 await Click(at.AddMilliseconds(450), "angry", 4);
+                Require(anger.GetProperty("kind").GetString() == "video" &&
+                    (await ReadScene()).GetProperty("requestId").GetString() == anger.GetProperty("requestId").GetString(),
+                    "fourth_click_does_not_restart_playing_anger_video");
                 await Click(at.AddSeconds(4), "happy", 1);
                 Require(events.All(item => item.Kind == "clicked"), "ordinary_click_sequence_emits_no_drag_fall_or_landing");
 
@@ -235,6 +239,9 @@ internal static class PetClickInteractionChecks
                 Require(events.Skip(beforeRapid).Where(item => item.Kind == "clicked").Select(item => item.ClickCount)
                     .SequenceEqual(events.Skip(beforeRapid).Where(item => item.Kind == "clicked").Select(item => item.ClickCount).OrderBy(count => count)),
                     "late_frame_completion_cannot_replay_older_click_event");
+                var reactionTime = Stopwatch.StartNew();
+                await WaitAction("idle");
+                Require(reactionTime.Elapsed.TotalSeconds > 2.8, "anger_video_completes_before_automatic_idle_resumes");
 
                 phase = "manual_performance_priority";
                 await pet.SingAsync();

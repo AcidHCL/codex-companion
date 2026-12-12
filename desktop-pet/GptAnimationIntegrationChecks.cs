@@ -27,7 +27,7 @@ internal static class GptAnimationIntegrationChecks
         bool finished = false;
         int result = 1;
         var app = new Application { Resources = Ui.CreateResources(), ShutdownMode = ShutdownMode.OnExplicitShutdown };
-        var timeout = new DispatcherTimer { Interval = TimeSpan.FromSeconds(120) };
+        var timeout = new DispatcherTimer { Interval = TimeSpan.FromSeconds(165) };
         void Require(bool value, string label)
         {
             if (!value) throw new InvalidOperationException(label);
@@ -90,6 +90,22 @@ internal static class GptAnimationIntegrationChecks
                 await Task.Delay(25);
             }
             throw new TimeoutException("Expected " + action + ", got " + pet?.CurrentSceneAction + ": " + pet?.SceneStatus);
+        }
+        async Task CheckAnger(string resume)
+        {
+            string name = pet!.CurrentSkin.Name;
+            await pet.PreviewSceneAsync("angry");
+            var start = await WaitScene("angry");
+            Require(start.GetProperty("kind").GetString() == "video" && !start.GetProperty("audioActive").GetBoolean(),
+                name + " starts its silent anger video");
+            await WaitAsync(async () =>
+            {
+                var current = await Read();
+                return current.GetProperty("requestId").GetString() == start.GetProperty("requestId").GetString() &&
+                    current.GetProperty("cycles").GetInt32() == 0 && current.GetProperty("videoTime").GetDouble() > 3;
+            }, name + " anger clip reaches the final half second", 8000);
+            await WaitScene(resume);
+            Require(pet.CurrentSceneAction == resume, name + " finishes anger once and resumes " + resume);
         }
         async Task Capture(string name)
         {
@@ -177,6 +193,7 @@ internal static class GptAnimationIntegrationChecks
                 await pet.PreviewSceneAsync("happy"); await WaitScene("happy");
                 await WaitScene("working");
                 Require(pet.IsChatBusy, "A one-shot GPT expression restores the active working state");
+                await CheckAnger("working");
                 pet.MovementController!.BeginDrag();
                 var drag = await WaitScene("drag");
                 Require(drag.GetProperty("phase").GetString() == "start", "Mouse lift starts GPT's lift segment once");
@@ -210,10 +227,21 @@ internal static class GptAnimationIntegrationChecks
                     }, skin.Name + " work cycle");
                     pet.SetChatBusy(false); await WaitScene("idle");
                     Require(pet.CurrentSceneAction == "idle", skin.Name + " completes the working loop and returns to idle");
+                    await CheckAnger("idle");
                     await pet.PreviewSceneAsync("happy"); await WaitScene("happy");
                     pet.StopScenePreview(); await WaitScene("idle");
                 }
                 pet.SelectSkin("gpt"); await WaitScene("idle");
+                phase = "classic-anger-only";
+                var previous = BundledSceneAnimations.FindForSkin("gpt", BundledSceneAnimations.GptId + "-classic-anger")!;
+                Require(await pet.SelectScenePackAsync(previous) && (await WaitScene("idle")).GetProperty("kind").GetString() == "video",
+                    "Rolling back only GPT anger keeps the high frame rate idle loop");
+                await pet.PreviewSceneAsync("angry");
+                Require((await WaitScene("angry")).GetProperty("kind").GetString() == "frames", "GPT classic anger plays from PNGs");
+                await WaitScene("idle");
+                Require(await pet.SelectScenePackAsync(BundledSceneAnimations.FindForSkin("gpt")!), "Restoring the default GPT pack succeeds");
+                await WaitScene("idle");
+                phase = "display-restore";
                 pet.DisplayLifecycle!.SimulateSignal(DisplayLifecycleSignal.SessionLocked);
                 Require(pet.SceneRenderer == null, "Lock releases the GPT renderer");
                 pet.DisplayLifecycle.SimulateSignal(DisplayLifecycleSignal.SessionUnlocked);
