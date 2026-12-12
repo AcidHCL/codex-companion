@@ -19,6 +19,7 @@ internal sealed partial class PetWindow
     {
         if (_closed || IsChatBusy == busy) return;
         IsChatBusy = busy;
+        WorkActivityChanged?.Invoke();
         UpdateActivityPause();
         RefreshAutomaticScene();
         if (busy) ShowSpeechBubble(PetPersona.ForSkin(CurrentSkin.Id, CurrentDisplayName, Settings.OllamaModel).Thinking);

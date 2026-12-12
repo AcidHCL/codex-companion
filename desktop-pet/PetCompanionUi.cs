@@ -37,16 +37,19 @@ internal sealed class PetCompanionUi : IDisposable
         if (_chat?.IsVisible == true) _chat.Close();
         if (_actions == null)
         {
-            _actions = new PetActionRailWindow(new[]
+            var actions = new List<PetQuickAction>
             {
                 new PetQuickAction("chat", L.T("对话", "Chat"), "\uE8F2", () => Invoke(_openChat)),
                 new PetQuickAction("settings", L.T("设置", "Settings"), "\uE713", () => Invoke(_openSettings)),
-                new PetQuickAction("dashboard", L.T("看板", "Dashboard"), "\uE80F", () => Invoke(_openDashboard)),
-                new PetQuickAction("more", L.T("更多", "More"), "\uE712", () => Invoke(_pet.OpenMoreActions))
-            }) { Owner = _pet, Topmost = _pet.Settings.Topmost };
+                new PetQuickAction("dashboard", L.T("看板", "Dashboard"), "\uE80F", () => Invoke(_openDashboard))
+            };
+            foreach (var action in _pet.ExtraActions)
+                actions.Add(action with { Execute = () => Invoke(action.Execute) });
+            actions.Add(new PetQuickAction("more", L.T("更多", "More"), "\uE712", () => Invoke(_pet.OpenMoreActions)));
+            _actions = new PetActionRailWindow(actions) { Owner = _pet, Topmost = _pet.Settings.Topmost };
             ConfigureSurface(_actions);
         }
-        PreparePosition(_actions, 78, 270, true);
+        PreparePosition(_actions, 78, 270 + 57 * _pet.ExtraActions.Count, true);
         _actions.Show();
         RefreshPlacement();
         _actions.Activate();

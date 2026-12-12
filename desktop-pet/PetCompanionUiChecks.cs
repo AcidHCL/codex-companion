@@ -26,6 +26,8 @@ internal static class PetCompanionUiChecks
     {
         string evidence = Path.Combine(AppContext.BaseDirectory, "pet-companion-ui-evidence", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(evidence);
+        const string profilePrefix = "AIPet-RailTest-";
+        var rendererProfile = Directory.CreateTempSubdirectory(profilePrefix);
         var checks = new List<string>();
         var captures = new List<string>();
         var samples = new List<object>();
@@ -81,9 +83,13 @@ internal static class PetCompanionUiChecks
                 pet = new PetWindow(skins, settings, persist: false,
                     motionPreferences: () => new MotionPreferences(true, false),
                     querySession: () => new WindowsSessionSnapshot(42, false, true, false), subscribeToSystemEvents: false,
-                    movementPlatformProvider: handle => new DesktopPlatformSnapshot(new[] { NativeMethods.GetWindowWorkAreaPixels(handle) }, Array.Empty<DesktopPlatform>()));
+                    movementPlatformProvider: handle => new DesktopPlatformSnapshot(new[] { NativeMethods.GetWindowWorkAreaPixels(handle) }, Array.Empty<DesktopPlatform>()))
+                { RendererProfileDirectory = rendererProfile.FullName };
                 pet.Show();
                 await UntilAsync(() => pet.IsLoaded && pet.MovementController != null && pet.CompanionSurfacesAvailable, "pet_ready");
+                // The rail can open while WebView2 is still loading. Check the
+                // activity gate once startup recovery has released the renderer.
+                await UntilAsync(() => pet.IsScenePlaying && !pet.IsSceneLoading, "pet_scene_ready", 35);
                 var handle = new WindowInteropHelper(pet).Handle;
                 var work = NativeMethods.GetWindowWorkAreaPixels(handle);
                 var localBody = pet.CharacterVisibleBoundsPixels;
@@ -260,6 +266,8 @@ internal static class PetCompanionUiChecks
             catch (Exception ex) { Finish(false, ex.GetType().Name + ": " + ex.Message); }
         };
         app.Run();
+        try { Live2DModelCatalog.CleanupOwnedDirectory(rendererProfile.FullName, rendererProfile.Parent!.FullName, profilePrefix); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         return result;
     }
 

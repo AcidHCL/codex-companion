@@ -545,7 +545,7 @@ internal sealed partial class OllamaChatWindow : Window
     internal bool TrySaveCompanionReaction(string? expectedConversationId, string spokenText, string eventSummary)
         => TrySaveCompanionReaction(expectedConversationId, spokenText, eventSummary, out _);
 
-    internal bool TrySaveCompanionReaction(string? expectedConversationId, string spokenText, string eventSummary, out long sequence)
+    internal bool TrySaveCompanionReaction(string? expectedConversationId, string spokenText, string eventSummary, out long sequence, bool reviewMemory = true)
     {
         Dispatcher.VerifyAccess();
         sequence = 0;
@@ -564,7 +564,7 @@ internal sealed partial class OllamaChatWindow : Window
         _scroll.ScrollToEnd();
         try { UpdateConversationTitle(); }
         catch (Exception ex) { ReportStorageFailure(ex); }
-        QueueAutomaticMemory(expectedConversationId!, sequence, eventSummary, spokenText, companion: true);
+        if (reviewMemory) QueueAutomaticMemory(expectedConversationId!, sequence, eventSummary, spokenText, companion: true);
         return true;
     }
 
@@ -840,6 +840,9 @@ internal sealed partial class OllamaChatWindow : Window
         bool chatAvailable = _connected && _installedModels.Contains(_model, StringComparer.Ordinal) && _capabilities.SupportsChat != false;
         bool imagesAvailable = chatAvailable && _capabilities.SupportsImages != false;
         bool canSendText = chatAvailable || SharedMemoryContext.TryExtractExplicitMemory(_input.Text, out _);
+#if PET_GROWTH
+        if (!canSendText && composing && correctConversation) canSendText = IsCareMessage();
+#endif
 #if TASK_CONTINUITY
         if (!canSendText && composing && correctConversation) canSendText = IsContinuityCommand();
 #endif
@@ -1215,6 +1218,9 @@ internal sealed partial class OllamaChatWindow : Window
             SetStatus(SharedMemoryContext.ContainsLikelySecret(memoryRequest) ? L.T("这段内容疑似含密码或密钥，未写入共享记忆；输入仍保留。", "This content may contain a password or key and was not saved to shared memory. Your input is preserved.") : L.T("请在“记住：”后填写 1–1000 字的记忆内容。输入仍保留。", "Enter 1–1000 characters after 'remember:'. Your input is preserved."), true);
             return;
         }
+#if PET_GROWTH
+        if (await TryHandleCareMessageAsync()) return;
+#endif
         if (!_connected || !_installedModels.Contains(_model, StringComparer.Ordinal)) { SetStatus(L.T("请先配置模型连接并选择可用的聊天模型。", "Configure a connection and select an available chat model first."), true); return; }
         if (_capabilities.SupportsChat == false) { SetStatus(L.T("当前模型不支持聊天，请选择其他模型。", "This model does not support chat. Please choose another."), true); return; }
         if (_capabilities.SupportsImages == false && _pendingImages.Count > 0) { SetStatus(L.T("当前模型仅支持文字，请先移除待发送图片，或切换支持图片的模型。", "This model supports text only. Remove the pending images or choose a vision model."), true); return; }

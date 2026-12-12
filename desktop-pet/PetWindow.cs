@@ -327,6 +327,7 @@ internal sealed partial class PetWindow : Window
         _image.Visibility = Visibility.Visible;
         CurrentSkin = skin;
         Settings.SkinId = id;
+        WorkActivityChanged?.Invoke();
         StopSpeech();
         _voice?.ApplySettings();
         RefreshSpeechSuspension();

@@ -126,7 +126,7 @@ internal sealed partial class PetWindow
     private void UpdateMovementAutonomy()
     {
         // Work/attention animations stay at their current support; gravity and dragging still work.
-        bool busy = IsCompanionOpen || IsChatBusy || (UsesBuiltInScenes ? _scenePolicy.HasRunningTasks || _landingScene.IsPlaying : _sceneActive && _sceneAction is "working" or "attention" or "complete");
+        bool busy = IsCompanionOpen || IsChatBusy || _timedFocus || _resting || (UsesBuiltInScenes ? _scenePolicy.HasRunningTasks || _landingScene.IsPlaying : _sceneActive && _sceneAction is "working" or "attention" or "complete");
         _movement?.SetAutonomous(!IsLlmBehaviorActive && !_manualScene && !_pointerPressed && !busy);
     }
 }

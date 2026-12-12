@@ -9,9 +9,32 @@ namespace DesktopPet;
 // Feature-specific adapters, observers and policy remain in their own directory.
 internal sealed record PetSettingsPage(string Key, string Title, Func<FrameworkElement> CreateView);
 
+// Optional modules can observe real work and request a temporary activity.
+// Playing or previewing an animation never creates a work event.
+internal sealed partial class PetWindow
+{
+    internal List<PetQuickAction> ExtraActions { get; } = new();
+    internal event Action? WorkActivityChanged;
+    internal DateTimeOffset? LastTaskSample { get; private set; }
+    private bool _timedFocus, _resting;
+    private bool WorkingPose => _timedFocus || _scenePolicy.HasRunningTasks || IsChatBusy;
+
+    internal void SetTimedActivity(bool focus, bool resting)
+    {
+        if (_closed || (_timedFocus == focus && _resting == resting)) return;
+        _timedFocus = focus;
+        _resting = resting;
+        UpdateMovementAutonomy();
+        RefreshAutomaticScene();
+    }
+}
+
 internal sealed class OptionalPetFeatures : IDisposable
 {
     private readonly List<IDisposable> _modules = new();
+#if PET_GROWTH
+    private readonly PetGrowth.GrowthModule _growth;
+#endif
 #if TASK_CONTINUITY
     private readonly TaskContinuity.TaskContinuityModule _continuity;
 #endif
@@ -29,6 +52,14 @@ internal sealed class OptionalPetFeatures : IDisposable
 
     internal static int? RunDiagnostic(string[] args)
     {
+        if (args.Any(arg => arg is "--pet-growth-test" or "--pet-growth-ui-test"))
+        {
+#if PET_GROWTH
+            return PetGrowth.GrowthChecks.Run(args.Contains("--pet-growth-ui-test"));
+#else
+            return 2;
+#endif
+        }
         if (args.Any(arg => arg is "--task-continuity-test" or "--task-continuity-ui-test"))
         {
 #if TASK_CONTINUITY
@@ -75,6 +106,11 @@ internal sealed class OptionalPetFeatures : IDisposable
         Func<OllamaChatWindow?> getChat, Func<OllamaChatWindow?> ensureChat)
     {
         var pages = new List<PetSettingsPage>();
+#if PET_GROWTH
+        _growth = new PetGrowth.GrowthModule(pet, ensureChat: ensureChat);
+        _modules.Add(_growth);
+        pages.Add(new PetSettingsPage("PetGrowth", L.T("角色养成", "Pet care"), _growth.CreatePage));
+#endif
 #if WORK_COMPANION
         WorkCompanion.IWorkContextExtension? extension = null;
 #if SCREEN_UNDERSTANDING
@@ -84,7 +120,6 @@ internal sealed class OptionalPetFeatures : IDisposable
 #if TASK_CONTINUITY
         _continuity = new TaskContinuity.TaskContinuityModule(pet, extension);
         extension = _continuity;
-        if (getChat() is { } chat) AttachChat(chat);
 #endif
         var work = new WorkCompanion.WorkCompanionModule(pet, monitor, getChat, ensureChat, extension);
         _modules.Add(work);
@@ -98,11 +133,15 @@ internal sealed class OptionalPetFeatures : IDisposable
         pages.Add(new PetSettingsPage("TaskContinuity", L.T("待续事项", "Unfinished tasks"), _continuity.CreateSettingsView));
 #endif
 #endif
+        if (getChat() is { } chat) AttachChat(chat);
         SettingsPages = pages;
     }
 
     internal void AttachChat(OllamaChatWindow chat)
     {
+#if PET_GROWTH
+        _growth.AttachChat(chat);
+#endif
 #if TASK_CONTINUITY
         _continuity.AttachChat(chat);
 #endif

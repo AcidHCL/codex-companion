@@ -232,6 +232,8 @@ internal sealed partial class PetWindow
     private void UpdateSceneFromCodex(CodexSnapshot snapshot)
     {
         _scenePolicy.Observe(snapshot);
+        LastTaskSample = snapshot.Connected ? snapshot.LastUpdated : null;
+        WorkActivityChanged?.Invoke();
         if (!snapshot.Connected) _celebrating = false;
         UpdateActivityPause();
         RefreshAutomaticScene();
@@ -254,7 +256,7 @@ internal sealed partial class PetWindow
         // controller's frame-driven jump, never a timed preview in mid-air.
         if (UsesBuiltInScenes && _movement?.IsEnabled == true && _movement.State == "jump") return "fall";
         if (UsesBuiltInScenes)
-            return DeepSeekAnimationState.Select(_scenePolicy.HasRunningTasks || IsChatBusy,
+            return DeepSeekAnimationState.Select(WorkingPose,
                 _movement?.IsDragging == true ? "drag" : _movement?.IsEnabled == true ? _movement.State : "idle",
                 _movement?.FacingDirection ?? 1, _landingScene.IsPlaying);
         if (!Settings.SceneAutoEnabled || CurrentScenePack == null) return null;
@@ -269,7 +271,7 @@ internal sealed partial class PetWindow
             if (Has(directional)) return directional;
             if (Has(movement)) return movement;
         }
-        if (IsChatBusy && Has("working")) return "working";
+        if ((IsChatBusy || _timedFocus) && Has("working")) return "working";
         return Has(_scenePolicy.PersistentAction) ? _scenePolicy.PersistentAction : null;
     }
 

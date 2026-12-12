@@ -94,7 +94,7 @@ internal sealed partial class PetWindow : IPetBehaviorHost
             _movement?.IsEnabled == true && _movement.State is "fall" or "jump" or "climb" or "climb-top" ? _movement.State :
             _landingScene.IsPlaying ? "land" : _manualScene ? _manualSceneAction ?? "performance" :
             _movement?.IsEnabled == true && _movement.State == "walk" ? "walk" :
-            _scenePolicy.HasRunningTasks || IsChatBusy ? "working" : "idle";
+            WorkingPose ? "working" : "idle";
         // This is an explicit performance registry. Never infer permission to
         // play a physical state from the presence of its animation in a pack.
         IReadOnlyList<string> performances = !IsSceneLoading && _scene != null

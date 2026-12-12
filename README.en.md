@@ -1,4 +1,4 @@
-# Codex Companion · 蓝色大肥鱼 1.46.1
+# Codex Companion · 蓝色大肥鱼 1.51.0
 
 [简体中文](README.md) | **English**
 
@@ -14,6 +14,7 @@ The application supports English and Simplified Chinese. Key Chinese labels are 
 | --- | --- |
 | Characters and animation | All nine characters have 48 FPS idle, work and anger animations. Restore just the classic anger reaction or the entire classic pack. DeepSeek also has a 24 FPS redrawn pack |
 | Desktop interaction | Dragging, walking, falling and landing, standing on windows, jumping, and climbing |
+| Pet care | Each pet has a separate save, a signature game, and a room with day and night lighting. Invite a friend for tea, playtime, or a story |
 | Chat and image understanding | Ollama or OpenAI-compatible APIs, model switching, streamed replies, and image drag-and-drop or paste |
 | History and memory | Local conversation history, conversation switching, shared memory across conversations, optional web search and webpage reading |
 | Speech | Local voice input, separate voice settings for all 9 characters, Voice Studio generation / audition / named saves, a voice library with selection / renaming / deletion, streamed playback, and model loading controls |
@@ -27,7 +28,30 @@ The application supports English and Simplified Chinese. Key Chinese labels are 
 
 **Performances:** Under Pet & Interaction → Performances & Emotions (桌宠与互动 → 表演与情绪), select “Sing Let Me Go” (唱 Let Me Go), “保持 Q 弹 · 邦友的酒,” or another expression or dance, then use the shared play and stop controls. Music & Singing (音乐与唱歌) contains only the music toggle and volume control.
 
+## Pet care and visits
+
+Right-click the pet, choose **Care** (养成), and turn on **Enable pet care**. You can also open **Settings → Pet care**. Care is off by default and the core activities work offline.
+
+**Invite GPT to DeepSeek’s kitchen.** Select DeepSeek at the top left, open **Room**, choose GPT, and click **Tea**. Watch them clink cups and negotiate a trade for pudding and roasted rice tea. When they finish, choose **Play together** or **Story time**. Click **Say goodbye** to invite someone else.
+
+![DeepSeek enjoys a meal and invites GPT for tea in Whale Bay Kitchen](docs/previews/deepseek-gpt-tea.png)
+
+| Activity | How to get started |
+| --- | --- |
+| Earn and spend coins | The pet on your desktop earns 10 coins and 1 XP every five minutes of work. Try **Focus for 25 min** even without Codex. Buy meals and wish gifts in **Shop**, then choose toys, bedding, and tools in **Gear** |
+| Watch daily routines | Open **Room** to preview meals, drinks, naps, play, work, and gifts. Previews use no items and earn no work time. Switch on **Night** to see the shelves after dark |
+| Try a signature game | Open **Play** to count rice balls with DeepSeek, proofread with Claude, or solve a five-in-a-row puzzle with Qwen. Practice is free from the start. Random puzzles and rewards unlock at skill level 3 |
+| Care for a pet in chat | Send `/care` for examples. Ask to buy a meal, check the pet, price, and balance, then click **Confirm**. Model replies and automatic care are separate options |
+
+Each pet keeps its own wallet, inventory, bond, and progress. Viewing another room leaves your desktop pet in place. Visits are free. Only the host records the number of interactions. Two-pet dialogue runs locally without a model.
+
+[All nine rooms](desktop-pet/Features/PetGrowth/rooms.png) · [Two-pet scenes](desktop-pet/Features/PetGrowth/visits.png) · [Item catalog](desktop-pet/Features/PetGrowth/catalog.en-US.png) · [Unlocks and saves](desktop-pet/Features/PetGrowth/README.md#english)
+
 ## Changelog
+
+- **1.51.0 · Rooms and visits** — Nine themed rooms, six daily animations, and three activities for pairs of pets. Care saves from versions 1–3 upgrade to version 4 the next time each character saves. If you plan to roll back, back up each pet with the older app first.
+- **1.50.0 · Signature games** — Each character has a different game. Unlock decorations, titles, and nicknames as skill and bond grow.
+- **1.47–1.49 · Pet care** — Separate saves, earnings, daily needs, shopping, gear, wishes, and collections, plus care in chat and optional automatic care.
 
 - **1.46.1 · Anger reactions.** Click three times in quick succession to see each character’s own reaction. After about 3.5 seconds, the pet resumes idle or work. To keep the 48 FPS loops and restore only the old reaction, open **Scene animations**, choose the character’s **Classic anger only** pack and click **Use selected pack**.
 - **1.46.0 · Idle and work animations.** Each character has two new transparent loops. DeepSeek types on a laptop, Claude compares two cards, and Qwen points between Go stones with her fan. The pet switches between idle and work automatically. To switch back, select your character’s classic pack in **Scene animations**.
@@ -328,6 +352,7 @@ desktop-pet/
 ├─ DesktopPet.csproj    # WPF desktop application
 ├─ *.cs                # UI, tasks, chat, animation, speech, and local data
 ├─ assets/             # Characters, scene animations, and browser runtime assets
+├─ Features/PetGrowth/ # Optional pet care, rooms, and visits
 ├─ live2d-web/          # Live2D web source
 ├─ scene-web/           # Scene rendering tests and notes
 ├─ voice-service/       # Local character speech service
@@ -342,6 +367,7 @@ Configuration templates use relative paths. At runtime, the application searches
 
 ## Data and privacy
 
+- Pet care saves stay on this computer. If you enable model replies for care, the selected model can receive the character profile, needs, preferences, wishes, and a recent care event. Remote providers may charge for requests. The app handles balances, inventory, and transactions locally.
 - Personal data lives in the current user's `%LOCALAPPDATA%\AIPet`. Chat text, images, and pairing material are protected with Windows current-user encryption. The repository does not contain personal data.
 - Ollama requests go to the local computer by default. If you configure another computer's address, messages and images are sent there. Enabling web search sends search queries to the search service and provides webpage text to the selected model.
 - Microphone recording starts only through an explicit user action. Local recognition does not upload recordings. Once you confirm and send the transcribed text, it follows the current chat and web settings.
