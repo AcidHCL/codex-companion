@@ -122,7 +122,7 @@ internal static class GptAnimationIntegrationChecks
                 pet.Show();
                 await Wait(() => pet.IsLoaded && pet.MovementController != null && pet.DisplayLifecycle != null, "isolated GPT startup");
                 var idle = await WaitScene("idle");
-                Require(pet.UsesBuiltInScenes && pet.CurrentScenePack?.Id == BundledSceneAnimations.GptId && settings.ScenePackId == BundledSceneAnimations.GptId,
+                Require(pet.UsesBuiltInScenes && pet.CurrentScenePack?.Id == BundledSceneAnimations.GptId && settings.ScenePackId == BundledSceneAnimations.GptId && idle.GetProperty("kind").GetString() == "video",
                     "GPT automatically selects its own built-in animated idle");
                 Require(settings.DeepSeekAnimationPackId == BundledSceneAnimations.DeepSeekRedrawnId && !settings.MotionEnabled && !settings.SceneAutoEnabled,
                     "GPT defaults work independently of breathing and custom automation while retaining DeepSeek preference");
@@ -137,12 +137,14 @@ internal static class GptAnimationIntegrationChecks
                 pet.SetChatBusy(true);
                 var working = await WaitScene("working");
                 string? request = working.GetProperty("requestId").GetString();
-                int draws = working.GetProperty("draws").GetInt32();
+                double workTime = working.GetProperty("videoTime").GetDouble();
+                int workCycle = working.GetProperty("cycles").GetInt32();
                 pet.SetCodexStatus(CodexSnapshot.Empty);
                 await Task.Delay(550);
                 var advanced = await Read();
                 Require(pet.CurrentSceneAction == "working" && advanced.GetProperty("requestId").GetString() == request &&
-                    advanced.GetProperty("draws").GetInt32() > draws,
+                    advanced.GetProperty("kind").GetString() == "video" && !advanced.GetProperty("videoPaused").GetBoolean() &&
+                    (advanced.GetProperty("cycles").GetInt32() > workCycle || advanced.GetProperty("videoTime").GetDouble() > workTime),
                     "Local chat drives advancing GPT work animation despite disconnected Codex and disabled breathing");
                 await Capture("gpt-working");
                 pet.SetChatBusy(false); await WaitScene("idle");
@@ -203,8 +205,8 @@ internal static class GptAnimationIntegrationChecks
                         var current = await Read();
                         return current.GetProperty("requestId").GetString() == workRequest &&
                             current.GetProperty("displayedAction").GetString() == "working" &&
-                            current.GetProperty("cycles").GetInt32() > 0 &&
-                            current.GetProperty("draws").GetInt32() > started.GetProperty("draws").GetInt32();
+                            current.GetProperty("kind").GetString() == "video" && !current.GetProperty("videoPaused").GetBoolean() &&
+                            current.GetProperty("cycles").GetInt32() > started.GetProperty("cycles").GetInt32();
                     }, skin.Name + " work cycle");
                     pet.SetChatBusy(false); await WaitScene("idle");
                     Require(pet.CurrentSceneAction == "idle", skin.Name + " completes the working loop and returns to idle");

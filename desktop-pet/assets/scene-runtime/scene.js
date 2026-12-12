@@ -53,6 +53,15 @@ function updateThoughts(run){
   thoughtTimer=setTimeout(()=>updateThoughts(run),100);
 }
 function clearVideo(){video.pause();video.removeAttribute('src');video.load();video.style.display='none';canvas.style.display='block';}
+function retainVideoFrame(run){
+  if(run?.clip?.kind!=='video'||video.style.display!=='block'||video.readyState<2)return;
+  // The video covers this canvas until it is detached. Restore layout first:
+  // display:none reports a zero-sized canvas and would reduce the held frame to 1px.
+  canvas.style.display='block';
+  fit();const r=run.rect;
+  ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(video,r.x,r.y,r.w,r.h);
+  hasFrame=true;displayedAction=run.actionId;
+}
 function clearCanvas(){ctx.clearRect(0,0,canvas.width,canvas.height);hasFrame=false;displayedAction=null;retainedRequestId=null;blankClears++;}
 function releaseClip(clip){if(clip?.release){clip.release();return;}if(clip?.frames)for(const f of clip.frames)f.image?.close();clip?.sheet?.close();}
 function fit(){
@@ -212,7 +221,7 @@ async function beginPhase(run,phase){
   const current=()=>alive(run)&&run.phaseSerial===phaseSerial;
   const spec=run.action[phase];
   if(!spec){phaseEnded(run);return;}
-  clearVideo();releaseClip(run.clip);run.clip=null;run.frame=0;
+  retainVideoFrame(run);clearVideo();releaseClip(run.clip);run.clip=null;run.frame=0;
   try{
     await prepareAudio(run);
     if(!current())return;
@@ -223,9 +232,10 @@ async function beginPhase(run,phase){
       const metadata=waitVideo('loadedmetadata',run);video.muted=true;video.loop=false;video.src=urlFor(spec.file);video.load();await metadata;
       if(!current())return;
       requireThat(Number.isFinite(video.duration)&&video.duration>0&&video.duration<=60&&video.videoWidth>0&&video.videoHeight>0&&video.videoWidth<=2048&&video.videoHeight<=2048&&video.videoWidth*video.videoHeight<=4*1024*1024,'Video must be <=60 seconds, <=2048 per side and <=4 megapixels');
-      clip.width=video.videoWidth;clip.height=video.videoHeight;fit();
+      clip.width=video.videoWidth;clip.height=video.videoHeight;
       if(video.readyState<2)await waitVideo('loadeddata',run);
       if(!current())return;
+      fit();
       canvas.style.display='none';video.style.display='block';hasFrame=true;displayedAction=run.actionId;run.retainedFrameWhileLoading=false;frameReady(run);
       if(!paused)await video.play();
     }else{if(!applyMotionFrame(run))draw(run);schedule(run,clip.durations[run.frame]);}
@@ -260,10 +270,7 @@ function cancel(send=true,preserveFrame=false){
   stopTimer();const run=active;
   // Keep the last rendered pixels while the next state decodes. A video must be
   // copied first because detaching its source also removes its visible frame.
-  if(preserveFrame&&run?.clip?.kind==='video'&&video.readyState>=2&&run.ready){
-    fit();const r=run.rect;ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(video,r.x,r.y,r.w,r.h);
-    hasFrame=true;displayedAction=run.actionId;
-  }
+  if(preserveFrame)retainVideoFrame(run);
   active=null;run?.abort.abort();run?.phaseAbort?.abort();clearVideo();clearAudio(run);clearThoughts();releaseClip(run?.clip);
   const retained=preserveFrame&&hasFrame;
   if(retained)preservedTransitions++;else clearCanvas();

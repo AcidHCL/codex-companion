@@ -1,5 +1,6 @@
 using System;
 using System.Buffers.Binary;
+using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -126,14 +127,54 @@ internal static class SceneAnimationCatalogChecks
             var importedSinging = catalog.ImportAsync(manifest).GetAwaiter().GetResult();
             Check(File.ReadAllBytes(Path.Combine(importedSinging.RootDirectory, "song.mp3")).SequenceEqual(File.ReadAllBytes(Path.Combine(source, "song.mp3"))) &&
                 !File.Exists(Path.Combine(importedSinging.RootDirectory, "sound.wav")) && !File.Exists(Path.Combine(importedSinging.RootDirectory, "sound.ogg")), "Audio import copies only the referenced bytes and does not include unrelated sounds.");
-            var builtIn = BundledSceneAnimations.FindForSkin("deepseek") ?? throw new InvalidOperationException("Scene import check: packaged DeepSeek animation is missing.");
-            Check(BundledSceneAnimations.IsBuiltIn(builtIn.Id) && !BundledSceneAnimations.IsBuiltIn("builtin-deepseek-small-other") && !BundledSceneAnimations.IsBuiltIn(first.Id), "Only the exact reserved DeepSeek package ID is built-in.");
+            var classicWorkFrames = new Dictionary<string, int>(StringComparer.Ordinal) {
+                ["deepseek"] = 8, ["gemini"] = 11, ["claude"] = 15, ["gpt"] = 8, ["grok"] = 14,
+                ["glm"] = 13, ["kimi"] = 16, ["minimax"] = 10, ["qwen"] = 14
+            };
+            var skins = SkinCatalog.Load(AppContext.BaseDirectory);
+            Check(classicWorkFrames.Keys.Order().SequenceEqual(skins.Select(s => s.Id).Order()), "All nine default animation skins are installed.");
+            var classicPacks = new Dictionary<string, SceneAnimationPack>(StringComparer.Ordinal);
+            foreach (var skin in skins)
+            {
+                string defaultId = "builtin-" + skin.Id + "-small";
+                string classicId = skin.Id == "deepseek" ? BundledSceneAnimations.DeepSeekClassicId : defaultId + "-classic";
+                var current = BundledSceneAnimations.FindForSkin(skin.Id) ?? throw new InvalidDataException("Missing default animations: " + skin.Id);
+                var classic = BundledSceneAnimations.FindForSkin(skin.Id, classicId) ?? throw new InvalidDataException("Missing classic animations: " + skin.Id);
+                classicPacks.Add(skin.Id, classic);
+                Check(current.Id == defaultId && classic.Id == classicId && BundledSceneAnimations.IsBuiltIn(defaultId) &&
+                    BundledSceneAnimations.IsBuiltIn(classicId) && current.SkinId == skin.Id && classic.SkinId == skin.Id,
+                    skin.Name + " resolves both the installed default and the explicitly selected rollback.");
+                foreach (string state in new[] { "idle", "working" })
+                {
+                    string video = $"baseline-48fps/{state}.webm";
+                    var action = current.Actions[state];
+                    Check(action is { Repeat: true, Start: null, End: null, Audio: null, Thoughts: null, Loop.Type: "video" } &&
+                        action.Loop.File == video && current.Files.Contains(video), skin.Name + " automatically loops its bundled video for " + state);
+                    var fallback = classic.Actions[state];
+                    Check(fallback.Repeat && fallback.Loop.Type == "frames" && fallback.Loop.Frames.Length ==
+                        (state == "idle" ? 8 : classicWorkFrames[skin.Id]), skin.Name + " retains its original PNG sequence for " + state);
+                }
+                Check(current.RootDirectory == classic.RootDirectory && current.Actions.Keys.Order().SequenceEqual(classic.Actions.Keys.Order()) &&
+                    current.Actions.Where(pair => pair.Key is not ("idle" or "working")).All(pair =>
+                        JsonSerializer.Serialize(pair.Value) == JsonSerializer.Serialize(classic.Actions[pair.Key])),
+                    skin.Name + " keeps the same movement, expressions, performances, timing and audio across both versions.");
+            }
+            var classicDeepSeek = classicPacks["deepseek"];
+            var redrawn = BundledSceneAnimations.FindForSkin("deepseek", BundledSceneAnimations.DeepSeekRedrawnId)
+                ?? throw new InvalidDataException("Missing 24 FPS DeepSeek rollback.");
+            Check(redrawn.Id == BundledSceneAnimations.DeepSeekRedrawnId && BundledSceneAnimations.IsDeepSeekBuiltIn(redrawn.Id) &&
+                redrawn.Actions["idle"].Loop is { Type: "frames", Frames.Length: 72 } &&
+                redrawn.Actions["working"].Loop is { Type: "frames", Frames.Length: 24 } &&
+                new[] { "idle", "working" }.All(state => redrawn.Actions[state].Repeat &&
+                    redrawn.Actions[state].Loop.DurationsMs?.All(ms => ms >= 40 && ms <= 43) == true),
+                "The 24 FPS DeepSeek redraw remains separately selectable with its original idle and working cadence.");
+            Check(BundledSceneAnimations.IsDeepSeekBuiltIn(classicDeepSeek.Id) && !BundledSceneAnimations.IsBuiltIn("builtin-deepseek-small-other") && !BundledSceneAnimations.IsBuiltIn(first.Id), "Only registered bundle IDs are built in.");
             Check(BundledSceneAnimations.FindForSkin("fixture-unregistered") == null && BundledSceneAnimations.FindForSkin("deepseek/../claude") == null &&
                 BundledSceneAnimations.FindForSkin("gpt", BundledSceneAnimations.DeepSeekId) == null &&
                 BundledSceneAnimations.FindForSkin("deepseek", BundledSceneAnimations.GptId) == null,
                 "Bundled defaults are explicitly mapped to their character and cannot attach another character's reserved pack.");
-            var gpt = BundledSceneAnimations.FindForSkin("gpt") ?? throw new InvalidOperationException("Scene import check: packaged GPT animation is missing.");
-            Check(gpt.Id == BundledSceneAnimations.GptId && BundledSceneAnimations.IsBuiltIn(gpt.Id) &&
+            var gpt = classicPacks["gpt"];
+            Check(gpt.Id == BundledSceneAnimations.GptId + "-classic" && BundledSceneAnimations.IsBuiltIn(gpt.Id) &&
                 !BundledSceneAnimations.IsDeepSeekBuiltIn(gpt.Id) && gpt.Actions.Count == 17 && gpt.Files.Count == 121,
                 "GPT has its own 17-action built-in package with 120 PNG frames and no borrowed DeepSeek preference.");
             var gptFrames = gpt.Actions.Values.SelectMany(action => new[] { action.Start, action.Loop, action.End }
@@ -148,7 +189,7 @@ internal static class SceneAnimationCatalogChecks
                 "GPT advertises only its four expressions, without songs or unavailable independent performances.");
             Check(gpt.Actions.All(entry =>
             {
-                if (!builtIn.Actions.TryGetValue(entry.Key, out var legacyAction) || entry.Value.Repeat != legacyAction.Repeat) return false;
+                if (!classicDeepSeek.Actions.TryGetValue(entry.Key, out var legacyAction) || entry.Value.Repeat != legacyAction.Repeat) return false;
                 var actualClips = new[] { entry.Value.Start, entry.Value.Loop, entry.Value.End };
                 var expectedClips = new[] { legacyAction.Start, legacyAction.Loop, legacyAction.End };
                 return actualClips.Zip(expectedClips).All(pair => pair.First == null ? pair.Second == null :
@@ -164,10 +205,10 @@ internal static class SceneAnimationCatalogChecks
             gptSelection.Normalize();
             Check(gptSelection.ScenePackId == gpt.Id && gptSelection.DeepSeekAnimationPackId == BundledSceneAnimations.DeepSeekRedrawnId,
                 "Normalizing GPT selection retains the separate DeepSeek animation-version preference.");
-            foreach (var skin in SkinCatalog.Load(AppContext.BaseDirectory).Where(s => s.Id is not ("gpt" or "deepseek")))
+            foreach (var skin in skins.Where(s => s.Id is not ("gpt" or "deepseek")))
             {
-                var pack = BundledSceneAnimations.FindForSkin(skin.Id) ?? throw new InvalidDataException("Missing skin animations: " + skin.Id);
-                Check(pack.SkinId == skin.Id && pack.Id == "builtin-" + skin.Id + "-small" &&
+                var pack = classicPacks[skin.Id];
+                Check(pack.SkinId == skin.Id && pack.Id == "builtin-" + skin.Id + "-small-classic" &&
                     BundledSceneAnimations.FindForSkin("gpt", pack.Id) == null &&
                     pack.Actions.Keys.Order().SequenceEqual(gpt.Actions.Keys.Order()), skin.Name + " has its own full, 17-action package.");
                 Check(PetPerformanceCatalog.Installed(pack).Order().SequenceEqual(PetPerformanceCatalog.Installed(gpt).Order()) &&
@@ -181,8 +222,8 @@ internal static class SceneAnimationCatalogChecks
             }
             string[] newActions = { "happy", "angry", "startled", "bashful", "jump-left", "jump-right", "climb-left", "climb-right", "climb-top-left", "climb-top-right" };
             string[] gifActions = { "token-come", "bowl-tap", "bowl-tap-eager", "dance", "dance-2", "dance-3", "fireworks" };
-            Check(builtIn.Files.Count == 337 && builtIn.Actions.Count == 26 && builtIn.Actions.Where(entry => entry.Key != "bangyou-dance").All(entry => entry.Value.Loop.Type == "frames" && entry.Value.Loop.Frames.Length == (gifActions.Contains(entry.Key) ? 12 : newActions.Contains(entry.Key) ? 6 : 8)), "Published DeepSeek preserves all existing artwork and adds 122 Bangyou frames and its separate audio resource.");
-            var bangyou = builtIn.Actions["bangyou-dance"];
+            Check(classicDeepSeek.Files.Count == 337 && classicDeepSeek.Actions.Count == 26 && classicDeepSeek.Actions.Where(entry => entry.Key != "bangyou-dance").All(entry => entry.Value.Loop.Type == "frames" && entry.Value.Loop.Frames.Length == (gifActions.Contains(entry.Key) ? 12 : newActions.Contains(entry.Key) ? 6 : 8)), "Published DeepSeek preserves all existing artwork and adds 122 Bangyou frames and its separate audio resource.");
+            var bangyou = classicDeepSeek.Actions["bangyou-dance"];
             Check(bangyou.Start is { Type: "frames", Frames.Length: 87 } && bangyou.Loop is { Type: "frames", Frames.Length: 35 } && bangyou.End == null && !bangyou.Repeat,
                 "Bangyou plays the complete source once, then repeats only its continuous final dance segment until audio ends.");
             var bangyouClips = new[] { bangyou.Start!, bangyou.Loop };
@@ -190,34 +231,34 @@ internal static class SceneAnimationCatalogChecks
             Check(bangyouFrames.SequenceEqual(Enumerable.Range(1, 122).Select(index => $"frames/bangyou-dance/{index:000}.png")) &&
                 bangyouClips.All(clip => clip.DurationsMs?.Length == clip.Frames.Length && clip.DurationsMs.All(ms => ms == 80)),
                 "Bangyou keeps all 122 original poses in source order at 80 ms each, without generated interpolation.");
-            Check(builtIn.Actions["sing"].Audio?.File.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase) == true && builtIn.Actions["sing"].Thoughts?.Lines.Length > 0 &&
+            Check(classicDeepSeek.Actions["sing"].Audio?.File.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase) == true && classicDeepSeek.Actions["sing"].Thoughts?.Lines.Length > 0 &&
                 bangyou.Audio?.File == "audio/bangyou-de-jiu.mp3" && bangyou.Thoughts == null &&
-                builtIn.Actions.Where(entry => !PetPerformanceCatalog.IsMusicPerformance(entry.Key)).All(entry => entry.Value.Audio == null && entry.Value.Thoughts == null),
+                classicDeepSeek.Actions.Where(entry => !PetPerformanceCatalog.IsMusicPerformance(entry.Key)).All(entry => entry.Value.Audio == null && entry.Value.Thoughts == null),
                 "Only the two musical performances have music; only Let Me Go has its thinking panel.");
-            Check(builtIn.Actions["drag"].Start is { Type: "frames", Frames.Length: 4 } && builtIn.Actions["drag"].Repeat && builtIn.Actions["drag"].End == null, "Dragging must play a four-frame lift once before the eight-frame struggle loop, and release immediately without an end segment.");
+            Check(classicDeepSeek.Actions["drag"].Start is { Type: "frames", Frames.Length: 4 } && classicDeepSeek.Actions["drag"].Repeat && classicDeepSeek.Actions["drag"].End == null, "Dragging must play a four-frame lift once before the eight-frame struggle loop, and release immediately without an end segment.");
             string[] oneShotActions = { "land", "happy", "angry", "startled", "bashful", "jump-left", "jump-right", "climb-top-left", "climb-top-right" };
-            Check(builtIn.Actions.All(entry => entry.Value.Repeat == !(oneShotActions.Contains(entry.Key) || gifActions.Contains(entry.Key) || entry.Key == "bangyou-dance")), "Reactions, GIF performances, jump and crest previews play once; Bangyou ends with its music, while ordinary states and climbing loop.");
-            Check(gifActions.All(id => builtIn.Actions[id].Loop.DurationsMs is { Length: 12 } times && times.Sum() >= 1000 && times.Sum() <= 8000), "Each GIF performance has twelve timed frames and a bounded one-shot duration.");
-            Check(newActions.All(id => builtIn.Actions[id].Loop.DurationsMs is { Length: 6 }), "Every new movement/reaction preserves its six explicit source frame durations.");
-            Check(newActions.Where(id => id.StartsWith("jump-", StringComparison.Ordinal)).All(id => builtIn.Actions[id].Loop.DurationsMs!.Sum() == 850) &&
-                newActions.Where(id => id.StartsWith("climb-top-", StringComparison.Ordinal)).All(id => builtIn.Actions[id].Loop.DurationsMs!.Sum() == 1460) &&
-                new[] { "climb-left", "climb-right" }.All(id => builtIn.Actions[id].Loop.DurationsMs!.Sum() == 820), "Directional physical animation timing matches the reviewed source.");
+            Check(classicDeepSeek.Actions.All(entry => entry.Value.Repeat == !(oneShotActions.Contains(entry.Key) || gifActions.Contains(entry.Key) || entry.Key == "bangyou-dance")), "Reactions, GIF performances, jump and crest previews play once; Bangyou ends with its music, while ordinary states and climbing loop.");
+            Check(gifActions.All(id => classicDeepSeek.Actions[id].Loop.DurationsMs is { Length: 12 } times && times.Sum() >= 1000 && times.Sum() <= 8000), "Each GIF performance has twelve timed frames and a bounded one-shot duration.");
+            Check(newActions.All(id => classicDeepSeek.Actions[id].Loop.DurationsMs is { Length: 6 }), "Every new movement/reaction preserves its six explicit source frame durations.");
+            Check(newActions.Where(id => id.StartsWith("jump-", StringComparison.Ordinal)).All(id => classicDeepSeek.Actions[id].Loop.DurationsMs!.Sum() == 850) &&
+                newActions.Where(id => id.StartsWith("climb-top-", StringComparison.Ordinal)).All(id => classicDeepSeek.Actions[id].Loop.DurationsMs!.Sum() == 1460) &&
+                new[] { "climb-left", "climb-right" }.All(id => classicDeepSeek.Actions[id].Loop.DurationsMs!.Sum() == 820), "Directional physical animation timing matches the reviewed source.");
             foreach (string id in newActions.Concat(gifActions).Append("bangyou-dance"))
             {
-                Check(new[] { builtIn.Actions[id].Start, builtIn.Actions[id].Loop, builtIn.Actions[id].End }.OfType<SceneAnimationClip>().SelectMany(clip => clip.Frames).All(relative =>
+                Check(new[] { classicDeepSeek.Actions[id].Start, classicDeepSeek.Actions[id].Loop, classicDeepSeek.Actions[id].End }.OfType<SceneAnimationClip>().SelectMany(clip => clip.Frames).All(relative =>
                 {
-                    byte[] data = File.ReadAllBytes(SceneFileAccess.ChildPath(builtIn.RootDirectory, relative));
+                    byte[] data = File.ReadAllBytes(SceneFileAccess.ChildPath(classicDeepSeek.RootDirectory, relative));
                     return BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(16, 4)) == 512 && BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(20, 4)) == 512 && data[25] == 6;
                 }), "New action keeps the common 512-square RGBA canvas: " + id);
             }
-            Check(builtIn.Actions["fall"].Loop.DurationsMs!.Sum() == 720 && builtIn.Actions["land"].Loop.DurationsMs!.Sum() == 760, "Fall and landing timings are preserved in the bundled package.");
-            Check(builtIn.Actions["idle"].Loop.DurationsMs!.Sum() == 2820 && builtIn.Actions["working"].Loop.DurationsMs!.Sum() == 880 && builtIn.Actions["walk-left"].Loop.DurationsMs!.Sum() == 840 && builtIn.Actions["walk-right"].Loop.DurationsMs!.Sum() == 840, "Packaged state timing must preserve the selected v1.3 animations.");
-            string leftFrame = SceneFileAccess.ChildPath(builtIn.RootDirectory, builtIn.Actions["walk-left"].Loop.Frames[0]);
-            string rightFrame = SceneFileAccess.ChildPath(builtIn.RootDirectory, builtIn.Actions["walk-right"].Loop.Frames[0]);
+            Check(classicDeepSeek.Actions["fall"].Loop.DurationsMs!.Sum() == 720 && classicDeepSeek.Actions["land"].Loop.DurationsMs!.Sum() == 760, "Fall and landing timings are preserved in the bundled package.");
+            Check(classicDeepSeek.Actions["idle"].Loop.DurationsMs!.Sum() == 2820 && classicDeepSeek.Actions["working"].Loop.DurationsMs!.Sum() == 880 && classicDeepSeek.Actions["walk-left"].Loop.DurationsMs!.Sum() == 840 && classicDeepSeek.Actions["walk-right"].Loop.DurationsMs!.Sum() == 840, "Packaged state timing must preserve the selected v1.3 animations.");
+            string leftFrame = SceneFileAccess.ChildPath(classicDeepSeek.RootDirectory, classicDeepSeek.Actions["walk-left"].Loop.Frames[0]);
+            string rightFrame = SceneFileAccess.ChildPath(classicDeepSeek.RootDirectory, classicDeepSeek.Actions["walk-right"].Loop.Frames[0]);
             Check(leftFrame != rightFrame && !File.ReadAllBytes(leftFrame).SequenceEqual(File.ReadAllBytes(rightFrame)), "Left and right walking must reference separate direction-specific artwork.");
             return new { passed = true, offline = true, assertions, reparseTestAvailable, realUserLibraryTouched = false,
                 formats = new[] { "PNG frames", "APNG", "spritesheet", "video header/allowlist", "audio header/allowlist", "bounded thought text" },
-                builtInStates = builtIn.Actions.Keys.ToArray(),
+                builtInStates = classicDeepSeek.Actions.Keys.ToArray(),
                 note = "Video decoding and actual codec support are checked separately by the isolated player." };
         }
         finally

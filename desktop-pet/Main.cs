@@ -571,6 +571,9 @@ internal sealed class PetApplication : Application
         base.OnStartup(e);
         Resources = Ui.CreateResources();
         var settings = _smoke ? new DesktopSettings() : DesktopSettings.Load();
+        // Built-in packs own their automatic states, so the UI cannot toggle
+        // the persisted custom-pack setting after the synthetic pet is shown.
+        if (_deepSeekStateTest) settings.SceneAutoEnabled = false;
         L.Initialize(settings.Language);
         if (!_smoke) AnimationPresetSelection.Apply(settings, Environment.GetCommandLineArgs());
         _pet = new PetWindow(_skins, settings, persist: !_smoke);

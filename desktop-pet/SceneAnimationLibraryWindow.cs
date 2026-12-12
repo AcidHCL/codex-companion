@@ -108,8 +108,8 @@ internal sealed class SceneAnimationLibraryWindow : Window
         _clear = Ui.Button(L.T("恢复角色默认状态", "Restore character defaults"), (_, _) => { _pet.ClearScenePack(); RefreshState(); }); _clear.Margin = new Thickness(10, 0, 0, 0);
         buttons.Children.Add(_import); buttons.Children.Add(_select); buttons.Children.Add(_clear); footer.Children.Add(buttons);
         _versions = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
-        _redrawn = Ui.Button(L.T("切换 24 FPS 新版", "Use newer 24 FPS animations"), async (_, _) => await SelectBuiltInAsync(BundledSceneAnimations.DeepSeekRedrawnId));
-        _classic = Ui.Button(L.T("回到旧版动画", "Use classic animations"), async (_, _) => await SelectBuiltInAsync(BundledSceneAnimations.DeepSeekId));
+        _redrawn = Ui.Button(L.T("使用 24 FPS 重绘版", "Use 24 FPS redrawn animations"), async (_, _) => await SelectBuiltInAsync(BundledSceneAnimations.DeepSeekRedrawnId));
+        _classic = Ui.Button(L.T("回到旧版动画", "Use classic animations"), async (_, _) => await SelectBuiltInAsync(BundledSceneAnimations.DeepSeekClassicId));
         _classic.Margin = new Thickness(10, 0, 0, 0);
         _versions.Children.Add(_redrawn); _versions.Children.Add(_classic); footer.Children.Add(_versions);
         var help = Ui.Text(L.T("要让角色实际跳跃或攀爬，请使用移动控制或在聊天中提出请求。", "For actual jumps or climbing, use the movement controls or ask in chat."), 11, "#7B8D78");
@@ -171,7 +171,7 @@ internal sealed class SceneAnimationLibraryWindow : Window
         _automatic.IsEnabled = ready && !builtIn;
         _versions.Visibility = _pet.CurrentSkin.Id == "deepseek" ? Visibility.Visible : Visibility.Collapsed;
         _redrawn.IsEnabled = ready && _pet.CurrentSkin.Id == "deepseek" && _pet.CurrentScenePack?.Id != BundledSceneAnimations.DeepSeekRedrawnId;
-        _classic.IsEnabled = ready && _pet.CurrentSkin.Id == "deepseek" && _pet.CurrentScenePack?.Id != BundledSceneAnimations.DeepSeekId;
+        _classic.IsEnabled = ready && _pet.CurrentSkin.Id == "deepseek" && _pet.CurrentScenePack?.Id != BundledSceneAnimations.DeepSeekClassicId;
     }
 
     private async Task SelectBuiltInAsync(string id)

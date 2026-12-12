@@ -1,11 +1,14 @@
-AI Pet 1.45.0 · 场景动画和桌面移动
+AI Pet 1.46.0 · 场景动画和桌面移动
+
+九个角色的默认待机与工作循环均为 48 FPS。打开「场景动画」，选中当前角色的「经典动画」并点击「使用选中动画包」即可回档；选择「48 FPS 待机与工作」可切回新版。DeepSeek 另保留 24 FPS 重绘版。
+All nine characters use 48 FPS idle and work loops by default. In Scene animations, select the character’s Classic animations or 48 FPS idle and work pack, then choose Use selected pack. DeepSeek also has a separate 24 FPS redrawn pack.
 
 九个角色的基础动作和表情（1.45.0）
 在换装页选择角色，会自动使用该角色的基础动画。在“表演与情绪”可试播开心、生气、受惊和害羞，在“场景动画”可预览待机、工作、拎起、下落、落地及左右行走、跳跃、攀爬和翻上窗沿。桌面上的移动仍使用原有的桌面行走与窗口互动设置。
 All nine characters have their own basic animations. Choose a skin in Wardrobe, try its expressions under Performances & emotions, or open Scene animations to preview its movement. Desktop walking and window interaction use the existing movement settings.
 
 GPT 小白龙
-选择 GPT 即启用独立内置包 assets/scenes/gpt-small，包含 17 个动作、120 张 512×512 透明 PNG。待机、工作、左右走路、下落和落地各 8 帧；拖拽 4 帧拎起加 8 帧挣扎；开心、生气、受惊、害羞以及左右跳跃、攀爬、翻顶各 6 帧。采用 DeepSeek 旧版逐帧时长，左右方向配对镜像，不使用程序补帧。
+GPT 的经典包包含 17 个动作、120 张 512×512 透明 PNG。待机、工作、左右走路、下落和落地各 8 帧；拖拽 4 帧拎起加 8 帧挣扎；开心、生气、受惊、害羞以及左右跳跃、攀爬、翻顶各 6 帧。采用 DeepSeek 旧版逐帧时长，左右方向配对镜像，不使用程序补帧。
 手部、鞋底接触点按 GPT 自身素材校准，模型控制表情和主动移动，拖拽等物理状态仍由系统决定。切换角色不改变 DeepSeek 新旧动画偏好。暂不提供 GPT 歌曲、敲碗或独立舞蹈；GPT 已有默认固定音色，安装 Base 语音模型后可用于朗读。
 
 保持 Q 弹 · 邦友的酒

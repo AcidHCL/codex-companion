@@ -10,30 +10,37 @@ namespace DesktopPet;
 internal static class BundledSceneAnimations
 {
     public const string DeepSeekId = "builtin-deepseek-small";
+    public const string DeepSeekClassicId = "builtin-deepseek-small-classic";
     public const string DeepSeekRedrawnId = "builtin-deepseek-small-redrawn-24fps";
     public const string GptId = "builtin-gpt-small";
 
-    internal sealed record Definition(string Skin, string Folder, string Chinese, string English)
+    internal sealed record Definition(string Skin, string Folder, string Chinese, string English, bool Classic = false)
     {
-        public string Id => "builtin-" + Folder;
+        public string Id => "builtin-" + Folder + (Classic ? "-classic" : "");
+        public string Manifest => Skin + (Classic ? "-small-classic.petanim.json" : "-small.petanim.json");
     }
 
-    private static Definition Classic(string name) =>
-        new(name.ToLowerInvariant(), name.ToLowerInvariant() + "-small",
-            name + " 小版 · 状态与表情", name + " Small · States and expressions");
+    internal static IReadOnlyList<Definition> Packs { get; } = BuildDefinitions();
 
-    internal static IReadOnlyList<Definition> Packs { get; } =
-    [
-        new("deepseek", "deepseek-small", "DeepSeek 小版 · 旧版动画（可回档）", "DeepSeek Small · Classic animations (rollback available)"),
-        new("deepseek", "deepseek-small-redrawn-24fps", "DeepSeek 小版 · 24 FPS 重绘版", "DeepSeek Small · 24 FPS redrawn animations"),
-        new("gpt", "gpt-small", "GPT 小龙娘 · 经典状态动画", "GPT Little Dragon · Classic animations"),
-        Classic("Gemini"), Classic("Claude"), Classic("Grok"), Classic("GLM"), Classic("Kimi"), Classic("MiniMax"), Classic("Qwen")
-    ];
+    private static IReadOnlyList<Definition> BuildDefinitions()
+    {
+        var packs = new List<Definition>();
+        foreach (string name in new[] { "DeepSeek", "GPT", "Gemini", "Claude", "Grok", "GLM", "Kimi", "MiniMax", "Qwen" })
+        {
+            string skin = name.ToLowerInvariant();
+            string folder = skin + "-small";
+            packs.Add(new(skin, folder, name + " · 48 FPS 待机与工作", name + " · 48 FPS idle and work"));
+            packs.Add(new(skin, folder, name + " · 经典动画", name + " · Classic animations", Classic: true));
+            if (skin == "deepseek")
+                packs.Add(new(skin, "deepseek-small-redrawn-24fps", "DeepSeek · 24 FPS 重绘版", "DeepSeek · 24 FPS redrawn animations"));
+        }
+        return packs.AsReadOnly();
+    }
 
     private static Definition? FindDefinition(string? skinId, string? packId = null) => Packs.FirstOrDefault(p =>
         string.Equals(p.Skin, skinId, StringComparison.OrdinalIgnoreCase) && (packId == null || p.Id == packId));
 
-    public static bool IsDeepSeekBuiltIn(string? id) => id is DeepSeekId or DeepSeekRedrawnId;
+    public static bool IsDeepSeekBuiltIn(string? id) => id is DeepSeekId or DeepSeekClassicId or DeepSeekRedrawnId;
     public static bool IsBuiltIn(string? id) => id != null && Packs.Any(p => p.Id == id);
     public static bool SupportsSkin(string? skinId) => FindDefinition(skinId) != null;
     internal static string? DefaultFolder(string skinId) => FindDefinition(skinId)?.Folder;
@@ -42,8 +49,7 @@ internal static class BundledSceneAnimations
     {
         var definition = FindDefinition(skinId, packId);
         if (definition == null) return null;
-        string manifest = Path.Combine(AppContext.BaseDirectory, "assets", "scenes", definition.Folder,
-            definition.Skin + "-small.petanim.json");
+        string manifest = Path.Combine(AppContext.BaseDirectory, "assets", "scenes", definition.Folder, definition.Manifest);
         if (!File.Exists(manifest)) return null;
         var pack = new SceneAnimationCatalog().Validate(manifest, definition.Id, L.T(definition.Chinese, definition.English));
         string[] states = { "idle", "working", "walk-left", "walk-right", "fall", "land", "drag",

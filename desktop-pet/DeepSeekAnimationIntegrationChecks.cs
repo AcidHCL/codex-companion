@@ -34,21 +34,27 @@ internal static class DeepSeekAnimationIntegrationChecks
         bool forcedClock = !SystemParameters.ClientAreaAnimation;
         string syntheticPhase = "initializing";
         JsonElement? lastDiagnostics = null;
-        void TraceFailure(string expected)
+        bool failureRecorded = false;
+        void TraceFailure(string expected, Exception? error = null)
         {
+            if (failureRecorded) return;
             // Explicit synthetic animation test only; do not relax production
             // exception logging or inspect any real Codex/user configuration.
             File.WriteAllText(Path.Combine(output, "deepseek-state-trace.json"), JsonSerializer.Serialize(new
             {
                 expected, syntheticPhase, assertions = checks.Count, checks,
                 skin = pet.CurrentSkin.Id, pack = pet.CurrentScenePack?.Id, pet.IsSceneLoading, pet.IsScenePlaying,
-                action = pet.CurrentSceneAction, sceneStatus = pet.SceneStatus, pet.IsVisible,
-                movement = movement.State, movement.IsEnabled, movement.IsDragging, lastDiagnostics, syntheticDataOnly = true
+                action = pet.CurrentSceneAction, opacity = pet.SceneRenderer?.Opacity, pet.IsVisible,
+                movement = movement.State, movement.IsEnabled, movement.IsDragging,
+                clipKind = lastDiagnostics?.GetProperty("kind").GetString(),
+                displayedAction = lastDiagnostics?.GetProperty("displayedAction").GetString(),
+                errorType = error?.GetType().Name, errorCode = error?.HResult, syntheticDataOnly = true
             }, new JsonSerializerOptions { WriteIndented = true }));
+            failureRecorded = true;
         }
         void Require(bool value, string label)
         {
-            if (!value) throw new InvalidOperationException("DeepSeek state integration: " + label);
+            if (!value) { TraceFailure(label); throw new InvalidOperationException("DeepSeek state integration: " + label); }
             checks.Add(label);
         }
         SceneAnimationView Renderer() => pet.SceneRenderer ?? throw new InvalidOperationException("DeepSeek scene renderer is unavailable.");
@@ -138,10 +144,9 @@ internal static class DeepSeekAnimationIntegrationChecks
             pet.SelectSkin("gemini");
             await WaitState("idle");
             Require(pet.CurrentScenePack?.SkinId == "gemini", "Gemini opens its own animated default");
-            pet.SetSceneAuto(false);
             pet.SelectSkin("deepseek");
             var firstIdle = await WaitState("idle");
-            Require(pet.CurrentScenePack?.Id == BundledSceneAnimations.DeepSeekId && Renderer().Opacity == 1, "DeepSeek automatically loads and displays its built-in idle animation");
+            Require(pet.CurrentScenePack?.Id == BundledSceneAnimations.DeepSeekId && Renderer().Opacity == 1 && firstIdle.GetProperty("kind").GetString() == "video", "DeepSeek automatically loads and displays its built-in idle animation");
             Require(!pet.Settings.SceneAutoEnabled && !pet.Settings.MotionEnabled, "DeepSeek default states work with optional scene automation and breathing disabled");
             Point footAnchor = pet.VisibleFootPixels;
             await Capture("idle", footAnchor);
@@ -150,15 +155,16 @@ internal static class DeepSeekAnimationIntegrationChecks
             pet.SetCodexStatus(working);
             await WaitState("working");
             await Capture("working", footAnchor);
-            pet.SetSceneAuto(false);
             var active = await WaitState("working");
             string? request = active.GetProperty("requestId").GetString();
-            int draws = active.GetProperty("draws").GetInt32();
+            double workTime = active.GetProperty("videoTime").GetDouble();
+            int workCycle = active.GetProperty("cycles").GetInt32();
             pet.SetCodexStatus(working); pet.SetCodexStatus(working);
             await Task.Delay(360);
             var repeat = await Read();
             Require(repeat.GetProperty("requestId").GetString() == request, "repeated Codex polls do not restart the working animation");
-            Require(repeat.GetProperty("draws").GetInt32() > draws && pet.CurrentSceneAction == "working", "working frames advance even when breathing and optional scene automation are off");
+            Require(repeat.GetProperty("kind").GetString() == "video" && !repeat.GetProperty("videoPaused").GetBoolean() && pet.CurrentSceneAction == "working" &&
+                (repeat.GetProperty("cycles").GetInt32() > workCycle || repeat.GetProperty("videoTime").GetDouble() > workTime), "working video advances even when breathing and optional scene automation are off");
 
             pet.SetCodexStatus(Snapshot(TaskInfo("animation-test-waiting", "waitingForInput"), TaskInfo("animation-test-running", "active")));
             await WaitState("working");
@@ -258,6 +264,11 @@ internal static class DeepSeekAnimationIntegrationChecks
                 actualWalkObserved, observedWalkAction, actualWalkChecks,
                 walkObservation = actualWalkObserved ? "Both directions moved the actual HWND and matched the rendered state." : "Windows reduced-motion setting disabled physical movement; direction policy was checked separately.",
                 animationClockForcedForTest = forcedClock, output, syntheticMouseOrKeyboardInput = false, settingsPersisted = false };
+        }
+        catch (Exception ex)
+        {
+            TraceFailure("synthetic state check", ex);
+            throw;
         }
         finally
         {

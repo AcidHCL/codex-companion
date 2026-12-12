@@ -48,8 +48,8 @@ def main():
         report["skins"].append({"id": skin["id"], "source": source.relative_to(ROOT).as_posix(), "source_sha256": sha256(source), "preview_bytes": target.stat().st_size})
 
     for group, scene, filename, states in (
-        ("classic", CLASSIC, "deepseek-small.petanim.json", STATES),
-        ("gpt", GPT, "gpt-small.petanim.json", GPT_STATES),
+        ("classic", CLASSIC, "deepseek-small-classic.petanim.json", STATES),
+        ("gpt", GPT, "gpt-small-classic.petanim.json", GPT_STATES),
     ):
         if group not in groups:
             continue
@@ -57,10 +57,10 @@ def main():
         manifest = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
         for state in states:
             entry = export_animation(scene, manifest, state, group)
+            entry.update(manifest=manifest_path.relative_to(ROOT).as_posix(),
+                         manifest_sha256=sha256(manifest_path))
             if group == "gpt":
-                entry.update(manifest=manifest_path.relative_to(ROOT).as_posix(),
-                             manifest_sha256=sha256(manifest_path),
-                             source_repeat=manifest["actions"][state].get("repeat", False),
+                entry.update(source_repeat=manifest["actions"][state].get("repeat", False),
                              preview_repeats_forever=True, added_hold_ms=0)
             report[group].append(entry)
     report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")

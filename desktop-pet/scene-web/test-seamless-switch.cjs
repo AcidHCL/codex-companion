@@ -17,7 +17,10 @@ function harness() {
     drawImage(image) { assert.equal(image.closed, undefined, 'must not draw a released bitmap'); pixels = image.label; }
   };
   const canvas = { width: 512, height: 512, style: {}, getContext: () => context2d,
-    getBoundingClientRect: () => ({ width: 512, height: 512 }) };
+    getBoundingClientRect() {
+      const size = this.style.display === 'none' ? 0 : 512;
+      return { width: size, height: size };
+    } };
   const events = new Map();
   const video = { label: 'video-frame', style: {}, currentTime: 0, paused: true, muted: true,
     readyState: 0, videoWidth: 2, videoHeight: 2, duration: 1,
@@ -143,6 +146,8 @@ test('video switching snapshots its visible frame before detaching the source', 
   const release = h.hold('working.png');
   h.send({ type: 'switch', action: 'working', requestId: 'work', repeat: true }); await settled();
   assert.equal(h.pixels(), 'video-frame');
+  assert.equal(h.canvas.width, 512);
+  assert.equal(h.canvas.height, 512);
   assert.equal(h.video.src, undefined);
   assert.equal(h.video.paused, true);
   assert.equal(h.canvas.style.display, 'block');

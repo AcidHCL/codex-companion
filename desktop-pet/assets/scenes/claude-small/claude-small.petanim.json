@@ -7,69 +7,11 @@
   "actions": {
     "idle": {
       "repeat": true,
-      "loop": {
-        "type": "frames",
-        "frames": [
-          "frames/idle/01.png",
-          "frames/idle/02.png",
-          "frames/idle/03.png",
-          "frames/idle/04.png",
-          "frames/idle/05.png",
-          "frames/idle/06.png",
-          "frames/idle/07.png",
-          "frames/idle/08.png"
-        ],
-        "durationsMs": [
-          1400,
-          250,
-          160,
-          70,
-          110,
-          70,
-          160,
-          600
-        ]
-      }
+      "loop": {"type": "video", "file": "baseline-48fps/idle.webm"}
     },
     "working": {
       "repeat": true,
-      "loop": {
-        "type": "frames",
-        "frames": [
-          "frames/working/01.png",
-          "frames/working/01b.png",
-          "frames/working/02.png",
-          "frames/working/02b.png",
-          "frames/working/03.png",
-          "frames/working/03b.png",
-          "frames/working/04.png",
-          "frames/working/05.png",
-          "frames/working/05b.png",
-          "frames/working/06.png",
-          "frames/working/06b.png",
-          "frames/working/07.png",
-          "frames/working/07b.png",
-          "frames/working/08.png",
-          "frames/working/08b.png"
-        ],
-        "durationsMs": [
-          90,
-          90,
-          68,
-          67,
-          70,
-          70,
-          130,
-          100,
-          100,
-          68,
-          67,
-          70,
-          70,
-          70,
-          70
-        ]
-      }
+      "loop": {"type": "video", "file": "baseline-48fps/working.webm"}
     },
     "walk-left": {
       "repeat": true,

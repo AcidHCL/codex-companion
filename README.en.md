@@ -1,4 +1,4 @@
-# Codex Companion · 蓝色大肥鱼 1.45.0
+# Codex Companion · 蓝色大肥鱼 1.46.0
 
 [简体中文](README.md) | **English**
 
@@ -12,7 +12,7 @@ The application supports English and Simplified Chinese. Key Chinese labels are 
 
 | Feature | Available now |
 | --- | --- |
-| Characters and animation | All nine characters have idle, working, expression and movement animations. DeepSeek also offers classic and redrawn sets |
+| Characters and animation | All nine characters have 48 FPS idle and work loops. Classic animations are available in Scene animations. DeepSeek also has a 24 FPS redrawn pack |
 | Desktop interaction | Dragging, walking, falling and landing, standing on windows, jumping, and climbing |
 | Chat and image understanding | Ollama or OpenAI-compatible APIs, model switching, streamed replies, and image drag-and-drop or paste |
 | History and memory | Local conversation history, conversation switching, shared memory across conversations, optional web search and webpage reading |
@@ -29,6 +29,7 @@ The application supports English and Simplified Chinese. Key Chinese labels are 
 
 ## Changelog
 
+- **1.46.0 · Idle and work animations.** Each character has two new transparent loops. DeepSeek types on a laptop, Claude compares two cards, and Qwen points between Go stones with her fan. The pet switches between idle and work automatically. To switch back, select your character’s classic pack in **Scene animations**.
 - **1.45.0 · Nine animated characters.** Seven more characters have their own work routines, movement, expressions and dialogue. Claude compares cards and Kimi turns a prism, with head movement in both loops.
 - **1.44.0 · Unfinished tasks.** When reminders are enabled, the pet can ask about unfinished work when you return to a related context. Reply “next time,” “don’t remind me again,” or “done.”
 
@@ -117,9 +118,9 @@ The new **“保持 Q 弹 · 邦友的酒”** performance is available in both 
 
 ## GPT: the little white dragon
 
-Selecting the **GPT** skin activates its own animation set in the classic format: **17 actions and 120 transparent PNGs**. These include idle, working, walking in both directions, dragging, falling, landing, four expressions, and jumping, climbing, and pulling onto window ledges in both directions. The set uses a 512×512 canvas and the classic DeepSeek frame timings. Left and right actions are mirrored pairs, with window contact points calibrated for the GPT artwork. Songs, bowl-tapping, and standalone dances are not included yet. The front/back leg alternation in this first walking version is still not clear enough; this is a known visual improvement item.
+**GPT** has 17 actions. The default pack uses 48 FPS transparent video for idle and keyboard work. Walking, dragging, falling, landing, four expressions, jumping, climbing and pulling onto ledges use the classic frames and GPT’s window contact points. The classic pack retains all 120 transparent PNGs. Singing, bowl tapping and dance performances are currently available on DeepSeek. The leg alternation in the walk cycle could still be clearer.
 
-The eight GIFs below come directly from the current GPT animation assets. They preserve the original frame durations and use a light background to make the white hair and dress easier to see. These are silent looping previews. Jumping and climbing show only the character poses; the application calculates actual desktop movement from window positions.
+The eight GIFs below show GPT’s classic pack at its original frame timings. The application calculates jump and climb movement from desktop window positions.
 
 <table>
   <tr>

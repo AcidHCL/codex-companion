@@ -14,6 +14,6 @@ internal static class AnimationPresetSelection
         settings.SkinId = "deepseek";
         settings.Live2DModelId = null;
         settings.ScenePackId = settings.DeepSeekAnimationPackId = redrawn
-            ? BundledSceneAnimations.DeepSeekRedrawnId : BundledSceneAnimations.DeepSeekId;
+            ? BundledSceneAnimations.DeepSeekRedrawnId : BundledSceneAnimations.DeepSeekClassicId;
     }
 }

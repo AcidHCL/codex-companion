@@ -31,7 +31,7 @@ internal static class DeepSeekMotionTimeline
 
     public static DeepSeekMotionProfile ForPack(SceneAnimationPack pack)
     {
-        if (!BundledSceneAnimations.IsBuiltIn(pack.Id) || pack.Id == BundledSceneAnimations.DeepSeekId) return Legacy;
+        if (!BundledSceneAnimations.IsBuiltIn(pack.Id) || pack.Id is BundledSceneAnimations.DeepSeekId or BundledSceneAnimations.DeepSeekClassicId) return Legacy;
         string path = Path.Combine(pack.RootDirectory, "motion.json");
         using var stream = SceneFileAccess.OpenChecked(path);
         if (stream.Length > 256 * 1024) throw new InvalidDataException("Motion metadata is too large.");

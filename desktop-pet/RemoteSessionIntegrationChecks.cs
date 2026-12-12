@@ -172,11 +172,15 @@ internal static class RemoteSessionIntegrationChecks
                 await WaitForAsync(async () => (await SceneStateAsync(pet)).GetProperty("paused").GetBoolean(), "local reduced-motion pause");
                 pet.SetMovement(true);
                 await Task.Delay(120); // Let the changed host layout settle before observing a paused canvas.
-                long pausedDraws = (await SceneStateAsync(pet)).GetProperty("draws").GetInt64();
+                var beforePauseSample = await SceneStateAsync(pet);
                 Rect pausedBounds = NativeMethods.GetWindowBoundsPixels(hwnd);
                 long pausedTicks = movement.FrameStats.FrameCount;
                 await Task.Delay(420);
-                Check((await SceneStateAsync(pet)).GetProperty("draws").GetInt64() == pausedDraws,
+                var afterPauseSample = await SceneStateAsync(pet);
+                bool videoStayedPaused = beforePauseSample.GetProperty("kind").GetString() != "video" ||
+                    (afterPauseSample.GetProperty("videoPaused").GetBoolean() &&
+                     Math.Abs(afterPauseSample.GetProperty("videoTime").GetDouble() - beforePauseSample.GetProperty("videoTime").GetDouble()) < .001);
+                Check(afterPauseSample.GetProperty("draws").GetInt64() == beforePauseSample.GetProperty("draws").GetInt64() && videoStayedPaused,
                     "Local reduced-motion preference stops real scene frame updates");
                 Check(!movement.TryWalk(1) && SamePosition(pausedBounds, NativeMethods.GetWindowBoundsPixels(hwnd)) && movement.FrameStats.FrameCount == pausedTicks,
                     "Local reduced-motion preference stops actual HWND movement and physics ticks");
@@ -279,31 +283,34 @@ internal static class RemoteSessionIntegrationChecks
         var before = await SceneStateAsync(pet);
         long initial = before.GetProperty("draws").GetInt64();
         string? request = before.GetProperty("requestId").GetString();
-        int previousFrame = before.GetProperty("frame").GetInt32(), changedFrames = 0;
-        var observedFrames = new List<int> { previousFrame };
+        bool video = before.GetProperty("kind").GetString() == "video";
+        double Position(JsonElement state) => video ? state.GetProperty("videoTime").GetDouble() : state.GetProperty("frame").GetInt32();
+        double previous = Position(before);
+        int advances = 0;
+        var positions = new List<double> { previous };
         JsonElement after = before;
         bool sameRequest = true;
-        // Bundled idle deliberately holds its first frame for 1.4 seconds.
-        // Require real frame-index changes within a bounded source-aware wait,
-        // rather than mistaking that authored hold for a stopped animation.
+        // PNG sequences advance the drawn frame index. WebM advances its own playback clock.
         var sampling = Stopwatch.StartNew();
         while (sampling.ElapsedMilliseconds < 4500)
         {
             await Task.Delay(55);
             after = await SceneStateAsync(pet);
             sameRequest &= after.GetProperty("requestId").GetString() == request;
-            int currentFrame = after.GetProperty("frame").GetInt32();
-            if (currentFrame != previousFrame) changedFrames++;
-            previousFrame = currentFrame;
-            observedFrames.Add(currentFrame);
-            if (changedFrames >= 2 && sampling.ElapsedMilliseconds >= 350) break;
+            double position = Position(after);
+            if (video ? position > previous : position != previous) advances++;
+            previous = position;
+            positions.Add(position);
+            if (advances >= 2 && sampling.ElapsedMilliseconds >= 350) break;
         }
         long delta = after.GetProperty("draws").GetInt64() - initial;
-        evidence.Add(new { description, drawnFrames = delta, observedFrameChanges = changedFrames, observedFrames,
+        evidence.Add(new { description, drawnFrames = delta, observedChanges = advances,
+            positionUnit = video ? "seconds" : "frame index", positions,
             requestUnchanged = sameRequest, paused = after.GetProperty("paused").GetBoolean(), samplingMilliseconds = sampling.ElapsedMilliseconds,
             before, after, action = after.GetProperty("displayedAction").GetString(),
             movementFrameStats = pet.MovementController?.FrameStats });
-        check(!after.GetProperty("paused").GetBoolean() && sameRequest && delta >= 2 && changedFrames >= 2, description);
+        bool mediaPlaying = video ? !after.GetProperty("videoPaused").GetBoolean() : delta >= 2;
+        check(!after.GetProperty("paused").GetBoolean() && sameRequest && mediaPlaying && advances >= 2, description);
     }
 
     private static async Task CheckInitiallyLockedRemoteSessionAsync(Dispatcher dispatcher, Action<bool, string> check)

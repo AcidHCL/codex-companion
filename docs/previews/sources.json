@@ -116,7 +116,9 @@
           "file": "desktop-pet/assets/scenes/deepseek-small/frames/idle/08.png",
           "sha256": "2b9251d7a29594377a6642fa8f3e176548533fca97b9cd53f7c5efa8df059252"
         }
-      ]
+      ],
+      "manifest": "desktop-pet/assets/scenes/deepseek-small/deepseek-small-classic.petanim.json",
+      "manifest_sha256": "9bb00d63a0dfb09d2e4abc1953a182352a0383b2797f811fcb5988a1cd9d7613"
     },
     {
       "id": "working",
@@ -169,7 +171,9 @@
           "file": "desktop-pet/assets/scenes/deepseek-small/frames/working/08.png",
           "sha256": "801ae27b3e015060be0fc01217621180413d640df94aa6a33edaa05e2cf46ef9"
         }
-      ]
+      ],
+      "manifest": "desktop-pet/assets/scenes/deepseek-small/deepseek-small-classic.petanim.json",
+      "manifest_sha256": "9bb00d63a0dfb09d2e4abc1953a182352a0383b2797f811fcb5988a1cd9d7613"
     },
     {
       "id": "walk-right",
@@ -222,7 +226,9 @@
           "file": "desktop-pet/assets/scenes/deepseek-small/frames/walk-right/08.png",
           "sha256": "747b8f98f0430653a17bc55e3bda3e1b823b9dbf9ec9bd176692e495ffbfbf4c"
         }
-      ]
+      ],
+      "manifest": "desktop-pet/assets/scenes/deepseek-small/deepseek-small-classic.petanim.json",
+      "manifest_sha256": "9bb00d63a0dfb09d2e4abc1953a182352a0383b2797f811fcb5988a1cd9d7613"
     },
     {
       "id": "drag",
@@ -337,7 +343,9 @@
           "file": "desktop-pet/assets/scenes/deepseek-small/frames/drag/08.png",
           "sha256": "539fe99488ab034c2e6ce7ba26d3a913b6d0541a1e67654a5ddeb3a128500f53"
         }
-      ]
+      ],
+      "manifest": "desktop-pet/assets/scenes/deepseek-small/deepseek-small-classic.petanim.json",
+      "manifest_sha256": "9bb00d63a0dfb09d2e4abc1953a182352a0383b2797f811fcb5988a1cd9d7613"
     },
     {
       "id": "angry",
@@ -380,7 +388,9 @@
           "file": "desktop-pet/assets/scenes/deepseek-small/frames/angry/06.png",
           "sha256": "3d5971a9d91c9b7218c35dfcb439f1d307e2ea5f1fbacd3bb30da8eb54b8778b"
         }
-      ]
+      ],
+      "manifest": "desktop-pet/assets/scenes/deepseek-small/deepseek-small-classic.petanim.json",
+      "manifest_sha256": "9bb00d63a0dfb09d2e4abc1953a182352a0383b2797f811fcb5988a1cd9d7613"
     },
     {
       "id": "sing",
@@ -433,7 +443,9 @@
           "file": "desktop-pet/assets/scenes/deepseek-small/frames/sing/08.png",
           "sha256": "573a4b33d49e957a02ab449353af2a7a2adef6b86bdc1fae36a54d4d513058bf"
         }
-      ]
+      ],
+      "manifest": "desktop-pet/assets/scenes/deepseek-small/deepseek-small-classic.petanim.json",
+      "manifest_sha256": "9bb00d63a0dfb09d2e4abc1953a182352a0383b2797f811fcb5988a1cd9d7613"
     }
   ],
   "gpt": [
@@ -489,7 +501,7 @@
           "sha256": "8222a78a2ed6bf28dfbc06cf4f33e0b416a25137f4c7c6586e9538ddea9effa1"
         }
       ],
-      "manifest": "desktop-pet/assets/scenes/gpt-small/gpt-small.petanim.json",
+      "manifest": "desktop-pet/assets/scenes/gpt-small/gpt-small-classic.petanim.json",
       "manifest_sha256": "6aaf53a4af045b472c9204bf82c488f289ae4fe4e47b0e0bcb3258f9ce322341",
       "source_repeat": true,
       "preview_repeats_forever": true,
@@ -547,7 +559,7 @@
           "sha256": "2bf2dcd38561f602008695af83da0bebbfe2a952420a859c0e1c3acc805b13fe"
         }
       ],
-      "manifest": "desktop-pet/assets/scenes/gpt-small/gpt-small.petanim.json",
+      "manifest": "desktop-pet/assets/scenes/gpt-small/gpt-small-classic.petanim.json",
       "manifest_sha256": "6aaf53a4af045b472c9204bf82c488f289ae4fe4e47b0e0bcb3258f9ce322341",
       "source_repeat": true,
       "preview_repeats_forever": true,
@@ -605,7 +617,7 @@
           "sha256": "cd8cfb66b7adabfaac564e74587d07e0c3cdaf826ba7b0850c70536be7934391"
         }
       ],
-      "manifest": "desktop-pet/assets/scenes/gpt-small/gpt-small.petanim.json",
+      "manifest": "desktop-pet/assets/scenes/gpt-small/gpt-small-classic.petanim.json",
       "manifest_sha256": "6aaf53a4af045b472c9204bf82c488f289ae4fe4e47b0e0bcb3258f9ce322341",
       "source_repeat": true,
       "preview_repeats_forever": true,
@@ -725,7 +737,7 @@
           "sha256": "b7d1255bb1602d9dd4b45c6c4187b35301e274ed4ef9a15d9debb1bf3736f1dd"
         }
       ],
-      "manifest": "desktop-pet/assets/scenes/gpt-small/gpt-small.petanim.json",
+      "manifest": "desktop-pet/assets/scenes/gpt-small/gpt-small-classic.petanim.json",
       "manifest_sha256": "6aaf53a4af045b472c9204bf82c488f289ae4fe4e47b0e0bcb3258f9ce322341",
       "source_repeat": true,
       "preview_repeats_forever": true,
@@ -773,7 +785,7 @@
           "sha256": "57ef27b6e3984513f9028f7aac3f905c81bae86925c7c912425e48af5a91c4fd"
         }
       ],
-      "manifest": "desktop-pet/assets/scenes/gpt-small/gpt-small.petanim.json",
+      "manifest": "desktop-pet/assets/scenes/gpt-small/gpt-small-classic.petanim.json",
       "manifest_sha256": "6aaf53a4af045b472c9204bf82c488f289ae4fe4e47b0e0bcb3258f9ce322341",
       "source_repeat": false,
       "preview_repeats_forever": true,
@@ -821,7 +833,7 @@
           "sha256": "daf3d6b17af2ce7a83c8dd96ffae645cd2e5f0695875f7ea3225db8a4b3400fd"
         }
       ],
-      "manifest": "desktop-pet/assets/scenes/gpt-small/gpt-small.petanim.json",
+      "manifest": "desktop-pet/assets/scenes/gpt-small/gpt-small-classic.petanim.json",
       "manifest_sha256": "6aaf53a4af045b472c9204bf82c488f289ae4fe4e47b0e0bcb3258f9ce322341",
       "source_repeat": false,
       "preview_repeats_forever": true,
@@ -869,7 +881,7 @@
           "sha256": "4c6928394f549f86ba76cd54583845d56d7511c81f737f4cde0138b2ddc5bf99"
         }
       ],
-      "manifest": "desktop-pet/assets/scenes/gpt-small/gpt-small.petanim.json",
+      "manifest": "desktop-pet/assets/scenes/gpt-small/gpt-small-classic.petanim.json",
       "manifest_sha256": "6aaf53a4af045b472c9204bf82c488f289ae4fe4e47b0e0bcb3258f9ce322341",
       "source_repeat": false,
       "preview_repeats_forever": true,
@@ -917,7 +929,7 @@
           "sha256": "46e9776d38484edbacaa2faf2bdf7230ff62cafed5931054e085b7d1c1bc5eb4"
         }
       ],
-      "manifest": "desktop-pet/assets/scenes/gpt-small/gpt-small.petanim.json",
+      "manifest": "desktop-pet/assets/scenes/gpt-small/gpt-small-classic.petanim.json",
       "manifest_sha256": "6aaf53a4af045b472c9204bf82c488f289ae4fe4e47b0e0bcb3258f9ce322341",
       "source_repeat": true,
       "preview_repeats_forever": true,

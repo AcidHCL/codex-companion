@@ -136,7 +136,8 @@ internal static class RedrawnAnimationIntegrationChecks
             var lists = Descendants<ListBox>(libraryWindow).ToArray();
             var listed = lists.SelectMany(list => list.Items.OfType<SceneAnimationPack>()).ToArray();
             Require(listed.Any(p => p.Id == BundledSceneAnimations.DeepSeekId)
-                && listed.Any(p => p.Id == BundledSceneAnimations.DeepSeekRedrawnId), label + "_library_displays_both_bundles");
+                && listed.Any(p => p.Id == BundledSceneAnimations.DeepSeekClassicId)
+                && listed.Any(p => p.Id == BundledSceneAnimations.DeepSeekRedrawnId), label + "_library_displays_all_three_deepseek_bundles");
             Require(lists.Any(list => list.SelectedItem is SceneAnimationPack pack && pack.Id == pet!.CurrentScenePack!.Id),
                 label + "_library_selects_actual_active_pack");
             var dpi = VisualTreeHelper.GetDpi(libraryWindow);
@@ -159,7 +160,7 @@ internal static class RedrawnAnimationIntegrationChecks
             {
                 phase = "catalog-and-mapping";
                 var packs = SceneAnimationLibrary.Load(out var issues);
-                var legacy = packs.Single(p => p.Id == BundledSceneAnimations.DeepSeekId);
+                var legacy = packs.Single(p => p.Id == BundledSceneAnimations.DeepSeekClassicId);
                 var redrawn = packs.Single(p => p.Id == BundledSceneAnimations.DeepSeekRedrawnId);
                 Require(legacy.Actions.Count == 26 && redrawn.Actions.Count == 26 && legacy.Actions.Keys.Order().SequenceEqual(redrawn.Actions.Keys.Order()), "both_bundles_have_the_same_26_actions");
                 Require(Clips(legacy, "bangyou-dance").Count() == 26 && Clips(redrawn, "bangyou-dance").Count() == 26, "both_bundles_preserve_original_26_start_loop_end_phases");
